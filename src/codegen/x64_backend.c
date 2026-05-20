@@ -63,7 +63,8 @@ static void fn_add(const char *n, Ty ret, bool ext, bool vararg) {
 typedef struct {
     const char *name;
     int   off;       /* [rbp - X] */
-    Ty    ty;
+    Ty    ty;        /* variable type */
+    Ty    elem;      /* element type if array/pointer, TY_VOID otherwise */
     int   rg;        /* GP register r12-r15, -1 if none */
     int   rx;        /* XMM register xmm8-xmm15, -1 if none */
 } Var;
@@ -80,7 +81,7 @@ static Var *var_add(const char *n, Ty t) {
     vars = realloc(vars, (nv + 1) * sizeof(Var));
     frame += 8;
     v = &vars[nv++];
-    v->name = n; v->ty = t; v->off = -8 - frame; v->rg = v->rx = -1;
+    v->name = n; v->ty = t; v->elem = TY_VOID; v->off = -8 - frame; v->rg = v->rx = -1;
     return v;
 }
 
@@ -161,6 +162,15 @@ static Ty expr_ty(NifExpr *e) {
     case EXPR_CALL:   { Fn *f = e->call.callee->kind == EXPR_IDENT ? fn_find(e->call.callee->ident) : NULL; return f ? f->ret : TY_I32; }
     case EXPR_METHOD: { Fn *f = fn_find(e->method.method); return f ? f->ret : TY_I32; }
     case EXPR_STRUCT_LIT: return TY_PTR;
+    case EXPR_ARRAY_LIT: return TY_PTR;
+    case EXPR_INDEX: {
+        /* element type: check if base has an array/ptr variable with elem info */
+        if (e->index.base->kind == EXPR_IDENT) {
+            Var *v = var_find(e->index.base->ident);
+            if (v && v->elem != TY_VOID) return v->elem;
+        }
+        return TY_I32;  /* default int element */
+    }
     default: return TY_VOID;
     }
 }
@@ -350,14 +360,38 @@ static void emit_expr(NifExpr *e, NifCodegen *cg) {
 
     /* ── struct literal ───────────────────────────── */
     case EXPR_STRUCT_LIT: {
-        /* Rotating scratch area in frame. Fields at base, base-8, base-16... */
-        int base = 224 - cg->struct_off;
-        cg->struct_off = (cg->struct_off + 32) % 128;
+        /* Scratch at bottom of frame: [rbp-256]..[rbp-160] */
+        int base = 256 - cg->struct_off;
+        cg->struct_off = (cg->struct_off + 32) % 96;
         for (int i = 0; i < e->struct_lit.field_count; i++) {
             emit_expr(e->struct_lit.fields[i].val, cg);
             n("    mov [rbp - %d], rax\n", base - i * 8);
         }
         n("    lea rax, [rbp - %d]\n", base);
+        break;
+    }
+
+    /* ── array literal ───────────────────────────── */
+    case EXPR_ARRAY_LIT: {
+        int count = e->array_lit.count;
+        int sz = count * 8;
+        int base = 256 - cg->struct_off;
+        cg->struct_off = (cg->struct_off + sz + 16) % 96;
+        for (int i = 0; i < count; i++) {
+            emit_expr(e->array_lit.items[i], cg);
+            n("    mov [rbp - %d], rax\n", base - i * 8);
+        }
+        n("    lea rax, [rbp - %d]\n", base);
+        break;
+    }
+
+    /* ── array index ─────────────────────────────── */
+    case EXPR_INDEX: {
+        emit_expr(e->index.base, cg);
+        n("    push rax\n");
+        emit_expr(e->index.index, cg);
+        n("    pop rbx\n");
+        n("    mov rax, [rbx + rax*8]\n");
         break;
     }
 
@@ -391,6 +425,9 @@ static void emit_stmt(NifStmt *s, NifCodegen *cg) {
         Ty t = s->var.type ? ty_of_type(s->var.type)
                : s->var.init ? expr_ty(s->var.init) : TY_I32;
         Var *v = var_add(s->var.name, t);
+        /* track element type for array/pointer variables */
+        if (s->var.init && s->var.init->kind == EXPR_ARRAY_LIT && s->var.init->array_lit.count > 0)
+            v->elem = expr_ty(s->var.init->array_lit.items[0]);
         if (s->var.init) emit_expr(s->var.init, cg); else n("    xor rax, rax\n");
         n("    mov [rbp%d], rax\n", v->off);
         /* cache in register */
