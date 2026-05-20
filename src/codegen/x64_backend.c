@@ -80,7 +80,7 @@ static Var *var_add(const char *n, Ty t) {
     vars = realloc(vars, (nv + 1) * sizeof(Var));
     frame += 8;
     v = &vars[nv++];
-    v->name = n; v->ty = t; v->off = -16 - frame; v->rg = v->rx = -1;
+    v->name = n; v->ty = t; v->off = -8 - frame; v->rg = v->rx = -1;
     return v;
 }
 
@@ -196,7 +196,9 @@ static void emit_expr(NifExpr *e, NifCodegen *cg) {
     case EXPR_IDENT: {
         /* struct field access inside impl method */
         if (nf > 0 && fields) for (int i = 0; i < nf; i++) if (!strcmp(e->ident, fields[i])) {
-            n("    mov rax, [rbp-8]  # self\n");
+            Var *sv = var_find("self");
+            int self_off = sv ? sv->off : -8;
+            n("    mov rax, [rbp%d]  # self\n", self_off);
             n("    mov rax, [rax + %d]  # .%s\n", i * 8, e->ident);
             return;
         }
@@ -329,14 +331,14 @@ static void emit_expr(NifExpr *e, NifCodegen *cg) {
 
     /* ── struct literal ───────────────────────────── */
     case EXPR_STRUCT_LIT: {
-        int sz = e->struct_lit.field_count * 8;
-        sz = (sz + 15) & ~15;
-        n("    sub rsp, %d\n", sz);
+        /* Rotating scratch area in frame. Fields at base, base-8, base-16... */
+        int base = 224 - cg->struct_off;
+        cg->struct_off = (cg->struct_off + 32) % 128;
         for (int i = 0; i < e->struct_lit.field_count; i++) {
             emit_expr(e->struct_lit.fields[i].val, cg);
-            n("    mov [rsp + %d], rax\n", i * 8);
+            n("    mov [rbp - %d], rax\n", base - i * 8);
         }
-        n("    mov rax, rsp\n");
+        n("    lea rax, [rbp - %d]\n", base);
         break;
     }
 
@@ -443,7 +445,8 @@ static void emit_stmt(NifStmt *s, NifCodegen *cg) {
 
 static void emit_fn(NifDecl *d, NifCodegen *cg) {
     if (!d->fn.body) return;
-    nv = 0; frame = 32; /* skip r12-r15 save area */
+    nv = 0; frame = 24; /* skip rbp + r12-r15 save area */
+    cg->struct_off = 0;
     Fn *f = fn_find(d->fn.name);
     const char *nm = f ? f->mangled : d->fn.name;
     n(".global %s\n%s:\n    push rbp\n    mov rbp, rsp\n", nm, nm);
