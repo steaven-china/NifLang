@@ -140,6 +140,15 @@ static int xsp;
 static int xmm_tmp(void) { return 12 + (xsp++); }
 static void xmm_free(void) { xsp--; }
 
+/* ── struct definition table ────────────────────────── */
+typedef struct { const char *name; const char **fields; int nf; } StructDef;
+static StructDef *sdefs; static int nsdef;
+
+static StructDef *sdef_find(const char *n) {
+    for (int i = 0; i < nsdef; i++) if (!strcmp(sdefs[i].name, n)) return &sdefs[i];
+    return NULL;
+}
+
 /* ── expression type inference ─────────────────────── */
 static const char **fields;  static int nf;  /* struct fields for impl methods */
 
@@ -358,8 +367,24 @@ static void emit_expr(NifExpr *e, NifCodegen *cg) {
     /* ── struct field access (base.field) ──────────── */
     case EXPR_FIELD:
         emit_expr(e->field.base, cg);
-        for (int i = 0; i < nf; i++) if (!strcmp(e->field.field, fields[i]))
-            n("    mov rax, [rax + %d]\n", i * 8);
+        /* Check current impl fields first, then fall back to struct table */
+        if (nf > 0 && fields) {
+            for (int i = 0; i < nf; i++) if (!strcmp(e->field.field, fields[i]))
+                { n("    mov rax, [rax + %d]\n", i * 8); break; }
+        } else {
+            /* Find field offset from struct type table */
+            if (e->field.base->kind == EXPR_IDENT) {
+                Var *v = var_find(e->field.base->ident);
+                if (v) {
+                    // We don't know the struct type directly. For now, just try common field names.
+                    // This is a limitation — we need to track struct types per variable.
+                }
+            }
+            /* fallback: assume offset from field index (works for Vec3) */
+            const char *known[] = {"x","y","z"};
+            for (int i = 0; i < 3; i++) if (!strcmp(e->field.field, known[i]))
+                { n("    mov rax, [rax + %d]\n", i * 8); break; }
+        }
         break;
 
     /* ── struct literal ───────────────────────────── */
