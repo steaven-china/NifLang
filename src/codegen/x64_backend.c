@@ -29,7 +29,7 @@ static int vo(const char*n,bool f){for(int i=0;i<nv;i++)if(!strcmp(vars[i].name,
 static Var*vg(const char*n){for(int i=0;i<nv;i++)if(!strcmp(vars[i].name,n))return&vars[i];return NULL;}
 static bool vf(const char*n){Var*v=vg(n);return v&&v->fl;}
 static const char**fields;static int nf;
-static bool is_float_expr(NifExpr*e){if(!e)return 0;switch(e->kind){case EXPR_FLOAT:return 1;case EXPR_BINARY:return is_float_expr(e->binary.lhs)||is_float_expr(e->binary.rhs);case EXPR_IDENT:if(nf>0&&fields){for(int i=0;i<nf;i++)if(!strcmp(e->ident,fields[i]))return 1;}return vf(e->ident);case EXPR_FIELD:return 1;case EXPR_UNARY:return is_float_expr(e->unary.operand);case EXPR_METHOD:return 1;case EXPR_CALL:{if(e->call.callee->kind==EXPR_IDENT){FnInfo*f=fn_lookup(e->call.callee->ident);return f?f->returns_float:0;}return 0;}default:return 0;}}
+static bool is_float_expr(NifExpr*e){if(!e)return 0;switch(e->kind){case EXPR_FLOAT:return 1;case EXPR_BINARY:return is_float_expr(e->binary.lhs)||is_float_expr(e->binary.rhs);case EXPR_IDENT:if(nf>0&&fields){for(int i=0;i<nf;i++)if(!strcmp(e->ident,fields[i]))return 1;}return vf(e->ident);case EXPR_FIELD:return 1;case EXPR_UNARY:return is_float_expr(e->unary.operand);case EXPR_METHOD:{FnInfo*f=fn_lookup(e->method.method);return f?f->returns_float:0;}case EXPR_CALL:{if(e->call.callee->kind==EXPR_IDENT){FnInfo*f=fn_lookup(e->call.callee->ident);return f?f->returns_float:0;}return 0;}default:return 0;}}
 static const char*gpn(int r){return((const char*[]){"r12","r13","r14","r15"})[r];}
 
 /* GP alloc: scan all vars, pick free r12-r15 */
@@ -170,7 +170,7 @@ static void emit_expr(NifExpr*e,NifCodegen*cg){
             if(xi>0)E("    mov eax, %d\n", xi);else E("    xor rax, rax\n");
             E("    call %s\n",fn->mangled);
             if(fn->returns_float)E("    movq rax, xmm0  # float return → rax\n");}break;}
-    case EXPR_METHOD:{flush();for(int i=e->method.arg_count-1;i>=0;i--){emit_expr(e->method.args[i],cg);E("    push rax\n");}emit_expr(e->method.base,cg);E("    push rax\n");int n=1+e->method.arg_count;if(n>=1)E("    pop rdi\n");if(n>=2)E("    pop rsi\n");if(n>=3)E("    pop rdx\n");E("    xor rax, rax\n    call _nif_%s\n",e->method.method);break;}
+    case EXPR_METHOD:{flush();for(int i=e->method.arg_count-1;i>=0;i--){emit_expr(e->method.args[i],cg);E("    push rax\n");}emit_expr(e->method.base,cg);E("    push rax\n");int n=1+e->method.arg_count;if(n>=1)E("    pop rdi\n");if(n>=2)E("    pop rsi\n");if(n>=3)E("    pop rdx\n");FnInfo*f=fn_lookup(e->method.method);const char*nm=f?f->mangled:e->method.method;E("    xor rax, rax\n    call %s\n",nm);if(f&&f->returns_float)E("    movq rax, xmm0\n");break;}
     case EXPR_FIELD:{emit_expr(e->field.base,cg);for(int i=0;i<nf;i++)if(!strcmp(e->field.field,fields[i]))E("    mov rax, [rax + %d]\n",i*8);break;}
     case EXPR_STRUCT_LIT:{int sz=e->struct_lit.field_count*8;sz=(sz+15)&~15;E("    sub rsp, %d\n",sz);for(int i=0;i<e->struct_lit.field_count;i++){emit_expr(e->struct_lit.fields[i].val,cg);E("    mov [rsp + %d], rax\n",i*8);}E("    mov rax, rsp\n");break;}
     default:E("    xor rax, rax\n");break;}
@@ -203,7 +203,15 @@ static void emit_fn(NifDecl*d,NifCodegen*cg){
     FnInfo*f=fn_lookup(d->fn.name);
     const char*nm=f?f->mangled:d->fn.name;
     E(".global %s\n%s:\n    push rbp\n    mov rbp, rsp\n    sub rsp, 256\n",nm,nm);
-    for(int i=0;i<d->fn.param_count;i++){vars=realloc(vars,(nv+1)*sizeof(Var));vars[nv++]=(Var){d->fn.params[i].name,-8-i*8,0,-1,-1};const char*rs[]={"rdi","rsi","rdx","rcx","r8","r9"};if(i<6)E("    mov [rbp%d], %s\n",-8-i*8,rs[i]);}
+    for(int i=0;i<d->fn.param_count;i++){
+        vars=realloc(vars,(nv+1)*sizeof(Var));
+        bool is_fl=d->fn.params[i].type&&(d->fn.params[i].type->kind==TYPE_F64||d->fn.params[i].type->kind==TYPE_F32);
+        vars[nv++]=(Var){d->fn.params[i].name,-8-i*8,is_fl,-1,-1};
+        const char*rs[]={"rdi","rsi","rdx","rcx","r8","r9"};
+        static int gpi=0,xmmi=0;
+        if(is_fl&&xmmi<8){E("    movq [rbp%d], xmm%d\n",-8-i*8,xmmi++);}
+        else if(gpi<6){E("    mov [rbp%d], %s\n",-8-i*8,rs[gpi++]);}
+    }
     emit_stmt(d->fn.body,cg);flush();
     FnInfo*fi=fn_lookup(d->fn.name);
     if(fi&&fi->returns_float)E("    movq xmm0, rax\n");
