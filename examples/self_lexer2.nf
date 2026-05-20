@@ -14,13 +14,12 @@ fn is_digit(c: i32): i32 { if c >= 48 { if c <= 57 { 1 } else { 0 } } else { 0 }
 fn is_alnum(c: i32): i32 { if is_alpha(c) == 1 { 1 } else { is_digit(c) } }
 
 fn print_tok(kind: i32, src: string, start: i32, len: i32): void {
-    ks := "?"
-    if kind == 0 { ks = "ID\t" }
-    else if kind == 1 { ks = "INT\t" }
-    else if kind == 2 { ks = "STR\t" }
-    else if kind == 3 { ks = "KW\t" }
-    else if kind == 4 { ks = "OP\t" }
-    nif_print_str(ks)
+    if kind == 0 { nif_print_str("ID\t") }
+    else if kind == 1 { nif_print_str("INT\t") }
+    else if kind == 2 { nif_print_str("STR\t") }
+    else if kind == 3 { nif_print_str("KW\t") }
+    else if kind == 4 { nif_print_str("OP\t") }
+    else { nif_print_str("?\t") }
     nif_print_substr(src, start, len)
     nif_putchar(10)
 }

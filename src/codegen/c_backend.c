@@ -428,7 +428,7 @@ static void emit_stmt(NifStmt *s, FILE *out, NifCodegen *cg) {
         cg->indent++;
         for (int i = 0; i < s->block.count; i++) {
             emit_indent(out, cg->indent);
-            if (cg->in_fn_body && i == s->block.count - 1 && s->block.stmts[i]->kind == STMT_EXPR) {
+            if (cg->in_fn_body && i == s->block.count - 1 && s->block.stmts[i]->kind == STMT_EXPR && cg->fn_ret) {
                 fputs("return ", out);
                 emit_expr(s->block.stmts[i]->expr.expr, out, cg);
                 fputs(";\n", out);
@@ -575,6 +575,7 @@ static void emit_decl(NifDecl *d, FILE *out, NifCodegen *cg) {
         fputs(") ", out);
         if (d->fn.body) {
             cg->in_fn_body = true;
+            cg->fn_ret = !d->fn.ret_type || strcmp(ctype(d->fn.ret_type), "void") != 0;
             emit_stmt(d->fn.body, out, cg);
             cg->in_fn_body = false;
         } else fputs(";", out);
