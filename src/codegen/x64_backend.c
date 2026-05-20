@@ -455,6 +455,15 @@ static void emit_stmt(NifStmt *s, NifCodegen *cg) {
                 int r = gp_alloc(s->assign.lhs->ident);
                 if (r >= 0) n("    mov %s, rax\n", gp_name(r));
             }
+        } else if (s->assign.lhs->kind == EXPR_INDEX) {
+            /* a[i] = rhs */
+            n("    push rax\n");                     /* save rhs */
+            emit_expr(s->assign.lhs->index.base, cg); /* RAX = base pointer */
+            n("    push rax\n");
+            emit_expr(s->assign.lhs->index.index, cg);/* RAX = index */
+            n("    pop rbx\n");                      /* rbx = base */
+            n("    pop rcx\n");                      /* rcx = rhs */
+            n("    mov [rbx + rax*8], rcx\n");      /* *(base + idx*8) = rhs */
         }
         break;
     }

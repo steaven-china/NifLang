@@ -552,9 +552,28 @@ static NifStmt *parse_expr_stmt(NifParser *p) {
         }
         
         if (match(p, TOK_EQ)) {
+            NifExpr *lhs = nif_expr_ident(p->arena, loc, name);
             NifExpr *rhs = parse_expr(p);
             match(p, TOK_SEMI);
-            return nif_stmt_assign(p->arena, loc, nif_expr_ident(p->arena, loc, name), rhs);
+            return nif_stmt_assign(p->arena, loc, lhs, rhs);
+        }
+
+        /* a[i] = rhs  — array element assignment */
+        if (check(p, TOK_LBRACKET)) {
+            advance(p); /* consume [ */
+            NifExpr *idx = parse_expr(p);
+            expect(p, TOK_RBRACKET);
+            if (match(p, TOK_EQ)) {
+                NifExpr *lhs = nif_expr_index(p->arena, loc, nif_expr_ident(p->arena, loc, name), idx);
+                NifExpr *rhs = parse_expr(p);
+                match(p, TOK_SEMI);
+                return nif_stmt_assign(p->arena, loc, lhs, rhs);
+            }
+            /* a[i] without = — parse as expression */
+            NifExpr *ident = nif_expr_ident(p->arena, loc, name);
+            NifExpr *expr = parse_expr_after(p, ident, 0);
+            match(p, TOK_SEMI);
+            return nif_stmt_expr(p->arena, loc, expr);
         }
         
         /* Not decl/assign — parse as expression from pre-consumed ident */
@@ -566,8 +585,8 @@ static NifStmt *parse_expr_stmt(NifParser *p) {
     }
 
     NifExpr *expr = parse_expr(p);
-    if (match(p, TOK_EQ) && expr && expr->kind == EXPR_IDENT) {
-        /* Bare assignment (e.g. x = 5) — handled here for top-level stmts */
+    if (match(p, TOK_EQ) && expr && (expr->kind == EXPR_IDENT || expr->kind == EXPR_INDEX)) {
+        /* Bare assignment (e.g. x = 5, a[i] = 5) */
         NifExpr *rhs = parse_expr(p);
         match(p, TOK_SEMI);
         return nif_stmt_assign(p->arena, loc, expr, rhs);
