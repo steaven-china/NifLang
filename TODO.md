@@ -1,11 +1,12 @@
-// TODO — Night Shift
+// TODO — Night Shift Progress
 //
-// [ ] Fix regalloc liveness intervals (ir_regalloc.c)
-// [ ] Verify sum(10)=45 with proper regalloc
-// [ ] Wire ir_alloc_and_emit into x64 backend as alternative
-// [ ] Add --ir flag to use IR pipeline
-// [ ] Run 25/25 test suite with IR pipeline
-// [ ] Fix any regressions
+// [x] Fix regalloc liveness intervals
+// [x] Verify sum(10)=45 with IR pipeline
+// [x] Wire --ir flag into main compiler
+// [x] ir_backend.c: AST→x64 (simplified, works for 01_basic)
+// [ ] Run full test suite with --ir, fix regressions
 // [ ] IR→C emitter (unified backend)
 // [ ] Benchmark π with IR pipeline
-// [ ] Commit each milestone
+// [ ] Replace x64 backend with IR (gradual migration)
+// [ ] Clean up dead code
+// [ ] Final commit
