@@ -107,12 +107,16 @@ printf("sqrt(2) = %f\n", sqrt(2.0))
 
 ## Self-Hosting
 
-Niflang can compile a lexer written in Niflang:
+Niflang compiles a lexer written in Niflang that correctly tokenizes Niflang source:
 
 ```bash
 ./niflang compile examples/self_lexer2.nf -o /tmp/sl.c
 gcc -O2 -o /tmp/sl /tmp/sl.c lib/nif_runtime.c
-/tmp/sl    # Tokenizes Niflang source files
+/tmp/sl
+# KW  extern
+# ID  printf
+# OP  (
+# ...85 tokens correct
 ```
 
 ## Building
