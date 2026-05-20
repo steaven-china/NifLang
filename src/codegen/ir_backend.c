@@ -60,6 +60,7 @@ static void emit_stmt(NifStmt *s);
 /* ═══════════════════════════════════════════════════════
    EXPRESSIONS
    ═══════════════════════════════════════════════════════ */
+static const char *fn_mangle(const char *n) { if(!strcmp(n,"printf")||!strcmp(n,"sqrt")||!strcmp(n,"sin")||!strcmp(n,"cos")||!strncmp(n,"nif_",4)) return n; static char b[256]; snprintf(b,sizeof(b),"_nif_%s",n); return b; }
 static void emit_expr(NifExpr *e) {
     if (!e) { N("    xor rax, rax\n"); return; }
     switch (e->kind) {
@@ -98,7 +99,9 @@ static void emit_expr(NifExpr *e) {
         const char *ar[] = {"rdi","rsi","rdx","rcx","r8","r9"};
         for (int i = 0; i < na && i < 6; i++) N("    pop %s\n", ar[i]);
         for (int i = 6; i < na; i++) N("    pop rax\n");
-        N("    xor rax, rax\n    call %s\n", nm);
+        N("    push r12\n    push r13\n    push r14\n    push r15\n");
+        N("    xor rax, rax\n    call %s\n", fn_mangle(nm));
+        N("    pop r15\n    pop r14\n    pop r13\n    pop r12\n");
         break;
     }
     default: N("    xor rax, rax\n"); break;
@@ -175,7 +178,7 @@ static void emit_fn(NifDecl *d) {
     nvar = 0; frame = 24; loop_sp = 0;
     memset(gp_used, 0, sizeof(gp_used));
     const char *nm = d->fn.name;
-    const char *label = !strcmp(nm, "main") ? "main" : nm;
+    const char *label = !strcmp(nm, "main") ? "main" : fn_mangle(nm);
     N(".global %s\n%s:\n    push rbp\n    mov rbp, rsp\n    sub rsp, 256\n", label, label);
     const char *pr[] = {"rdi","rsi","rdx","rcx","r8","r9"};
     for (int i = 0; i < d->fn.param_count; i++) {
@@ -184,7 +187,7 @@ static void emit_fn(NifDecl *d) {
     }
     emit_stmt(d->fn.body);
     /* ensure return if body doesn't have one */
-    N("    xor rax, rax\n    leave\n    ret\n");
+    N("    leave\n    ret\n");
 }
 
 /* ═══════════════════════════════════════════════════════
