@@ -104,6 +104,12 @@ static InferredType infer_type(NifExpr *e, VarTypeMap *types) {
         if (e->struct_lit.name)
             return (InferredType){e->struct_lit.name, true};
         return (InferredType){"void*", true};
+    case EXPR_ARRAY_LIT: {
+        /* Array type: just the element type (C will use [] syntax) */
+        if (e->array_lit.count > 0)
+            return infer_type(e->array_lit.items[0], types);
+        return (InferredType){"int32_t", false};
+    }
     case EXPR_IDENT: {
         /* Look up the variable's type */
         VarType *vt = types_get(types, e->ident);
@@ -521,7 +527,12 @@ static void emit_stmt(NifStmt *s, FILE *out, NifCodegen *cg) {
         
         fprintf(out, "%s %s", tname, s->var.name);
         if (s->var.init) {
-            fputs(" = ", out);
+            /* If init is array literal, emit as C array */
+            if (s->var.init->kind == EXPR_ARRAY_LIT) {
+                fputs("[] = ", out);
+            } else {
+                fputs(" = ", out);
+            }
             emit_expr(s->var.init, out, cg);
         }
         fputc(';', out);
