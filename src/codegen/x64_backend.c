@@ -100,14 +100,32 @@ static int gp_alloc(const char *n) {
 }
 
 /* assign an XMM register for a variable */
+/* XMM register ownership: persists across flush to prevent reuse by other vars */
+static int xmm_owner[4] = {-1, -1, -1, -1};  /* xmm8-xmm11 */
+
 static int xmm_alloc(const char *n) {
     Var *v = var_find(n);
-    if (v && v->rx >= 0) return v->rx;
-    bool used[4] = {0};  /* xmm8-xmm11 */
-    for (int i = 0; i < nv; i++) if (vars[i].rx >= 0 && vars[i].rx < 12) used[vars[i].rx - 8] = 1;
-    for (int r = 0; r < 4; r++) if (!used[r]) {
-        if (v) v->rx = r + 8;
-        return r + 8;
+    if (!v) return -1;
+    /* reclaim if this variable already owns a register from before flush */
+    for (int i = 0; i < 4; i++) {
+        if (xmm_owner[i] >= 0 && &vars[xmm_owner[i]] == v) {
+            xmm_owner[i] = -1;
+            v->rx = i + 8;
+            return i + 8;
+        }
+    }
+    /* if already live, return it */
+    if (v->rx >= 0) return v->rx;
+    /* find unowned register */
+    for (int r = 0; r < 4; r++) {
+        if (xmm_owner[r] < 0) {
+            bool live = false;
+            for (int j = 0; j < nv; j++) if (vars[j].rx == r + 8) live = true;
+            if (!live) {
+                v->rx = r + 8;
+                return r + 8;
+            }
+        }
     }
     return -1;
 }
@@ -155,6 +173,7 @@ static void flush_xmm(void) {
     for (int i = 0; i < nv; i++) {
         if (vars[i].rx >= 0) {
             n("    movsd [rbp%d], xmm%d\n", vars[i].off, vars[i].rx);
+            xmm_owner[vars[i].rx - 8] = i;  /* remember who owned this register */
             vars[i].rx = -1;
         }
     }
