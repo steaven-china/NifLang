@@ -164,7 +164,13 @@ static Ty expr_ty(NifExpr *e) {
         Var *v = var_find(e->ident);
         return v ? v->ty : TY_I32;
     }
-    case EXPR_FIELD: return TY_F64;  /* struct fields are f64 in our examples */
+    case EXPR_FIELD: {
+        /* find field in struct table */
+        for (int si = 0; si < nsdef; si++)
+            for (int i = 0; i < sdefs[si].nf; i++)
+                if (!strcmp(e->field.field, sdefs[si].fields[i])) return TY_F64;
+        return TY_I32;
+    }
     case EXPR_BINARY: {
         Ty l = expr_ty(e->binary.lhs), r = expr_ty(e->binary.rhs);
         if (l == TY_F64 || r == TY_F64) return TY_F64;
@@ -367,24 +373,16 @@ static void emit_expr(NifExpr *e, NifCodegen *cg) {
     /* ── struct field access (base.field) ──────────── */
     case EXPR_FIELD:
         emit_expr(e->field.base, cg);
-        /* Check current impl fields first, then fall back to struct table */
-        if (nf > 0 && fields) {
-            for (int i = 0; i < nf; i++) if (!strcmp(e->field.field, fields[i]))
-                { n("    mov rax, [rax + %d]\n", i * 8); break; }
-        } else {
-            /* Find field offset from struct type table */
-            if (e->field.base->kind == EXPR_IDENT) {
-                Var *v = var_find(e->field.base->ident);
-                if (v) {
-                    // We don't know the struct type directly. For now, just try common field names.
-                    // This is a limitation — we need to track struct types per variable.
+        /* Look up field in struct table */
+        { int found = 0;
+        for (int si = 0; si < nsdef && !found; si++) {
+            for (int i = 0; i < sdefs[si].nf && !found; i++) {
+                if (!strcmp(e->field.field, sdefs[si].fields[i])) {
+                    n("    mov rax, [rax + %d]\n", i * 8);
+                    found = 1;
                 }
             }
-            /* fallback: assume offset from field index (works for Vec3) */
-            const char *known[] = {"x","y","z"};
-            for (int i = 0; i < 3; i++) if (!strcmp(e->field.field, known[i]))
-                { n("    mov rax, [rax + %d]\n", i * 8); break; }
-        }
+        }}
         break;
 
     /* ── struct literal ───────────────────────────── */
@@ -652,6 +650,15 @@ void nif_codegen_x64_emit(NifCodegen *cg, NifModule *m, FILE *o) {
                 fn_add(m2->fn.name, ret, false, false);
             }
         }
+        /* record struct definitions */
+        if (d->kind == DECL_STRUCT) {
+            sdefs = realloc(sdefs, (nsdef + 1) * sizeof(StructDef));
+            StructDef *sd = &sdefs[nsdef++];
+            sd->name = d->struct_decl.name;
+            sd->nf = d->struct_decl.field_count;
+            sd->fields = malloc(sd->nf * sizeof(char *));
+            for (int i = 0; i < sd->nf; i++) sd->fields[i] = d->struct_decl.fields[i].name;
+        }
     }
 
     /* ── Pass 2: emit ────────────────────────────── */
@@ -694,6 +701,8 @@ void nif_codegen_x64_emit(NifCodegen *cg, NifModule *m, FILE *o) {
     /* cleanup */
     for (int i = 0; i < nfn; i++) free((void *)fns[i].mangled);
     free(fns); fns = NULL; nfn = 0;
+    for (int i = 0; i < nsdef; i++) free(sdefs[i].fields);
+    free(sdefs); sdefs = NULL; nsdef = 0;
     free(vars); vars = NULL; nv = 0;
 }
 
