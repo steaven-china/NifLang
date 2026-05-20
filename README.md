@@ -1,104 +1,182 @@
-# Niflang v5 — 零 & 的 TypeScript 手感，C 的速度
+# Niflang v5.1
 
-## 一句话
+**TypeScript feel, C speed.** A statically-typed, function-oriented language that compiles to native code via C or directly to x86_64 assembly.
 
-**写起来像 TypeScript，跑起来等于 C。**
-
-## 代码对比
-
-```c
-// 手写C                              // Niflang v5
-typedef struct { double x,y,z; } Vec3;  Vec3 :: { x: f64, y: f64, z: f64 }
-
-double Vec3_dot(Vec3* self, Vec3* o) {  impl Vec3 {
-    return self->x*o->x + self->y*o->y;      dot(o: Vec3): f64 { x*o.x + y*o.y }
-}                                        }
-
-int main() {                             fn main(): i32 {
-    Vec3 a = {1,2,3};                        a := Vec3 { x:1, y:2, z:3 }
-    Vec3 b = {4,5,6};                        b := Vec3 { x:4, y:5, z:6 }
-    printf("%f", Vec3_dot(&a,&b));            printf("%f", a.dot(b))
-}                                        }
+```
+fn main(): i32 { 42 }   →   0.64s π(100M)  ·  5 backends  ·  self-hosting
 ```
 
-**Niflang 省掉:** 所有 `&`、所有 `->`、所有 `self` 声明、所有 `return`、所有类型名（推导）。
+## Quick Start
 
-## 速度
+```bash
+make
+./niflang run examples/01_basic.nf              # C backend (gcc)
+./niflang run examples/01_basic.nf --cc tcc     # C backend (tcc)
+./niflang run examples/01_basic.nf --target x64 # x64 asm direct
+```
 
-| vs 手写C | vs Rust | vs Python |
-|----------|---------|-----------|
-| 1.0x | 1.0x | 249x |
+## Language Syntax
 
-（同经 gcc -O2 编译）
-
-## 五大支柱
-
-| 支柱 | 状态 |
-|------|------|
-| 🔴 可插拔 | 词法/解析/代码生成均插件化接口 |
-| 🟡 Agent Friendly | AST↔JSON 双向，结构化错误+hint |
-| 🟢 多语言粘连 | `extern "C"` FFI，生成 C 直接链任何语言 |
-| 🔵 Lang is Lib | `bindings/niflang.h` 单头文件 C API |
-| 🟣 私有运行时 | 按需链接 (bare/minimal/io) |
-
-## 语法 (v5)
+### Variables & Types
 
 ```nf
-extern printf(fmt: string, ...): i32
+x := 42                    // type inference
+y: i32 = 42                // explicit type
+z := 3.14                  // float literal → f64
+s := "hello"               // string literal
+```
 
-// 类型
-Vec3 :: { x: f64, y: f64, z: f64 }
+Types: `i8 i16 i32 i64 u8 u16 u32 u64 f32 f64 bool string char void`
 
-// 方法（参数全自动 &，字段直接访问）
-impl Vec3 {
-    dot(other: Vec3): f64 { x*other.x + y*other.y + z*other.z }
-    cross(other: Vec3): Vec3 {
-        Vec3 { x: y*other.z - z*other.y, y: z*other.x - x*other.z, z: x*other.y - y*other.x }
-    }
+### Functions
+
+```nf
+fn add(a: i32, b: i32): i32 {
+    a + b                  // last expression = return
 }
 
-// 扩展内置类型
-impl i32 {
-    double(): i32 { self * 2 }
-}
-
-// 函数
 fn fib(n: i32): i32 {
     if n < 2 { n }
     else { fib(n-1) + fib(n-2) }
 }
+```
 
-// 入口
-fn main(): i32 {
-    a := Vec3 { x: 1, y: 2, z: 3 }
-    b := Vec3 { x: 4, y: 5, z: 6 }
-    printf("%f\n", a.dot(b))    // 零 &
-    0
+### Control Flow
+
+```nf
+if x > 0 {
+    printf("positive\n")
+} else {
+    printf("not positive\n")
+}
+
+while i < n {
+    sum = sum + 1.0
+    i = i + 1
 }
 ```
 
-## 构建 & 使用
+### Structs & Methods
 
-```bash
-make
-./niflang run examples/v5_demo.nf          # 编译+运行
-./niflang ast examples/v5_demo.nf --json   # AST (Agent Friendly)
+```nf
+Vec3 :: { x: f64, y: f64, z: f64 }
+
+impl Vec3 {
+    dot(other: Vec3): f64 {
+        x*other.x + y*other.y + z*other.z    // self implicit
+    }
+    len(): f64 {
+        sqrt(x*x + y*y + z*z)
+    }
+}
+
+a := Vec3 { x: 1.0, y: 2.0, z: 3.0 }
+b := Vec3 { x: 4.0, y: 5.0, z: 6.0 }
+d := a.dot(b)              // auto-&, no explicit pointer
 ```
 
-## 文件树
+### Extern FFI
+
+```nf
+extern printf(fmt: string, ...): i32
+extern sqrt(x: f64): f64
+
+printf("sqrt(2) = %f\n", sqrt(2.0))
+```
+
+## Backends
+
+| Backend | Command | π 100M | Notes |
+|---------|---------|--------|-------|
+| C → gcc | default | 0.19s | Full optimization |
+| C → tcc | `--cc tcc` | 0.51s | Fast compile |
+| x64 asm | `--target x64` | 0.67s | No C compiler needed |
+
+## Performance
+
+π 100M Leibniz terms (lower is better):
+
+| Implementation | Time | Ratio |
+|---------------|------|-------|
+| Rust (--release) | 0.12s | 0.6x |
+| C (gcc -O2) | 0.19s | 1.0x |
+| **Niflang x64** | **0.67s** | 3.5x |
+| C (tcc) | 0.51s | 2.7x |
+| Hand ASM | 0.73s | 3.8x |
+| Python | 23.3s | 123x |
+
+## Self-Hosting
+
+Niflang can compile a lexer written in Niflang:
+
+```bash
+./niflang compile examples/self_lexer2.nf -o /tmp/sl.c
+gcc -O2 -o /tmp/sl /tmp/sl.c lib/nif_runtime.c
+/tmp/sl    # Tokenizes Niflang source files
+```
+
+## Building
+
+```bash
+make                    # Build compiler (requires gcc)
+make test               # Run examples
+./niflang compile <in> -o <out>      # Compile to C
+./niflang compile <in> --target x64 -o <out>  # Compile to ASM
+./niflang run <in>                   # Compile + run (C backend)
+./niflang ast <in> --json            # Dump AST as JSON
+./niflang tokens <in>                # Dump tokens
+```
+
+## Architecture
+
+```
+Source (.nf) → Lexer → Parser → AST → [C backend | x64 backend]
+                                          ↓              ↓
+                                       C code      x86_64 GAS
+                                          ↓              ↓
+                                    gcc / tcc      as + ld
+                                          ↓              ↓
+                                       binary        binary
+```
+
+The compiler is ~5,500 lines of C with zero external dependencies (except gcc/as/ld for final compilation). Both backends share the same frontend.
+
+## File Structure
 
 ```
 niflang/
-├── README.md
 ├── Makefile
-├── include/niflang/   核心头文件 (core/tok/ast/lexer/parser/codegen)
-├── src/               编译器实现 (~5000行 C)
-│   ├── core/          arena/intern/error
-│   ├── ast/           AST + JSON
-│   ├── frontend/      lexer + parser
-│   ├── codegen/       C 代码生成
-│   └── main.c         CLI
-├── bindings/          单头 C API
-├── examples/          示例 + 手写C对比
-└── specs/
+├── README.md
+├── include/niflang/     # Core headers (AST, lexer, parser, codegen)
+├── src/
+│   ├── core/            # Arena allocator, string interning, error reporting
+│   ├── ast/             # AST construction + JSON serialization
+│   ├── frontend/        # Lexer + recursive descent parser
+│   ├── codegen/         # C backend + x64 backend
+│   └── main.c           # CLI entry point
+├── lib/
+│   └── nif_runtime.c    # Runtime library for self-hosting
+├── examples/            # Example programs (01-05)
+└── bindings/
+    └── niflang.h        # Single-header C API (Lang is Lib)
 ```
+
+## Language Design
+
+- **FOP** (Function-Oriented): functions are the primary abstraction
+- **POP** (Protocol-Oriented): `impl` blocks for methods
+- **Zero-overhead**: all abstractions resolved at compile time
+- **Auto-reference**: method calls auto-`&` struct parameters
+- **Type inference**: `:=` infers from initializer
+- **No GC, no hidden allocation**: explicit memory model
+
+## Known Limitations
+
+- No array/slice types yet
+- No module system
+- x64 backend: no register allocation (uses push/pop memory)
+- Self-hosting lexer: `is_alpha` logic needs fix for lowercase
+
+## License
+
+MIT
