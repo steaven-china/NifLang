@@ -1,0 +1,10 @@
+.swarm/
+.opencode/
+build/
+*.o
+*.bin
+niflang
+*.c.bin
+tests/*_*
+examples/*.c
+examples/*.bin

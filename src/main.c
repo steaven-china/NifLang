@@ -1,0 +1,247 @@
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "niflang/core.h"
+#include "niflang/tok.h"
+#include "niflang/ast.h"
+#include "niflang/lexer.h"
+#include "niflang/parser.h"
+#include "niflang/codegen.h"
+
+static char *read_file(const char *path) {
+    FILE *f = fopen(path, "rb");
+    if (!f) {
+        fprintf(stderr, "Error: cannot open '%s'\n", path);
+        return NULL;
+    }
+    fseek(f, 0, SEEK_END);
+    long sz = ftell(f);
+    fseek(f, 0, SEEK_SET);
+    char *buf = malloc(sz + 1);
+    fread(buf, 1, sz, f);
+    buf[sz] = '\0';
+    fclose(f);
+    return buf;
+}
+
+static void print_usage(void) {
+    printf("Niflang — Speed-first, FOP/POP, machine-friendly language\n\n");
+    printf("Usage:\n");
+    printf("  niflang compile <file.nf> [-o <out>] [--cc tcc|gcc]\n");
+    printf("  niflang ast     <file.nf> [--json]         Dump AST\n");
+    printf("  niflang tokens  <file.nf>                  Dump tokens\n");
+    printf("  niflang run     <file.nf> [--cc tcc|gcc]   Compile and run\n\n");
+}
+
+int main(int argc, char **argv) {
+    if (argc < 2) {
+        print_usage();
+        return 1;
+    }
+
+    const char *cmd = argv[1];
+
+    if (strcmp(cmd, "tokens") == 0) {
+        if (argc < 3) { print_usage(); return 1; }
+
+        char *src = read_file(argv[2]);
+        if (!src) return 1;
+
+        NifArena arena;
+        nif_arena_init(&arena);
+
+        NifIntern intern;
+        nif_intern_init(&intern, &arena);
+
+        NifErrorList errors;
+        nif_error_init(&errors);
+
+        NifLexer lexer;
+        nif_lexer_init(&lexer, &arena, &intern, &errors);
+        nif_lexer_start(&lexer, src, argv[2]);
+
+        printf("Tokens for %s:\n", argv[2]);
+        for (;;) {
+            NifToken tok = nif_lexer_next(&lexer);
+            if (tok.kind == TOK_EOF) break;
+            printf("  %-12s '%.*s' at %d:%d\n",
+                nif_tok_spelling(tok.kind),
+                tok.len > 0 ? tok.len : 0, tok.start ? tok.start : "",
+                tok.loc.line, tok.loc.col);
+        }
+
+        nif_error_free(&errors);
+        nif_arena_destroy(&arena);
+        free(src);
+        return 0;
+    }
+
+    if (strcmp(cmd, "ast") == 0) {
+        bool json = false;
+        const char *input = NULL;
+
+        for (int i = 2; i < argc; i++) {
+            if (strcmp(argv[i], "--json") == 0) json = true;
+            else if (!input) input = argv[i];
+        }
+
+        if (!input) { print_usage(); return 1; }
+
+        char *src = read_file(input);
+        if (!src) return 1;
+
+        NifArena arena;
+        nif_arena_init(&arena);
+
+        NifIntern intern;
+        nif_intern_init(&intern, &arena);
+
+        NifErrorList errors;
+        nif_error_init(&errors);
+
+        /* Lex */
+        NifLexer lexer;
+        nif_lexer_init(&lexer, &arena, &intern, &errors);
+        nif_lexer_start(&lexer, src, input);
+
+        /* Parse */
+        NifParser parser;
+        nif_parser_init(&parser, &lexer, &arena, &intern, &errors);
+        NifModule *mod = nif_parser_parse(&parser);
+
+        if (nif_has_error(&errors)) {
+            nif_error_print(&errors, stderr);
+        }
+
+        if (json) {
+            nif_ast_to_json(mod, stdout);
+            fputc('\n', stdout);
+        } else {
+            printf("AST for %s:\n", input);
+            /* Simple dump — use JSON for now */
+            nif_ast_to_json(mod, stdout);
+            fputc('\n', stdout);
+        }
+
+        nif_error_free(&errors);
+        nif_arena_destroy(&arena);
+        free(src);
+        return nif_has_error(&errors) ? 1 : 0;
+    }
+
+    if (strcmp(cmd, "compile") == 0 || strcmp(cmd, "run") == 0) {
+        const char *input = NULL;
+        const char *output = NULL;
+        const char *cc = "gcc";
+        const char *target = "c";     /* "c" or "x64" */
+
+        for (int i = 2; i < argc; i++) {
+            if (strcmp(argv[i], "-o") == 0 && i + 1 < argc) {
+                output = argv[++i];
+            } else if (strcmp(argv[i], "--cc") == 0 && i + 1 < argc) {
+                cc = argv[++i];
+            } else if (strcmp(argv[i], "--target") == 0 && i + 1 < argc) {
+                target = argv[++i];
+            } else if (!input) {
+                input = argv[i];
+            }
+        }
+
+        if (!input) { print_usage(); return 1; }
+        if (!output) {
+            /* Default output name: input.nf → input.c */
+            static char obuf[512];
+            snprintf(obuf, sizeof(obuf), "%s.c", input);
+            char *dot = strrchr(obuf, '.');
+            if (dot && strcmp(dot, ".nf.c") == 0) {
+                *dot = '\0';
+                strcat(obuf, ".c");
+            }
+            output = obuf;
+        }
+
+        char *src = read_file(input);
+        if (!src) return 1;
+
+        NifArena arena;
+        nif_arena_init(&arena);
+
+        NifIntern intern;
+        nif_intern_init(&intern, &arena);
+
+        NifErrorList errors;
+        nif_error_init(&errors);
+
+        /* Lex */
+        NifLexer lexer;
+        nif_lexer_init(&lexer, &arena, &intern, &errors);
+        nif_lexer_start(&lexer, src, input);
+
+        /* Parse */
+        NifParser parser;
+        nif_parser_init(&parser, &lexer, &arena, &intern, &errors);
+        NifModule *mod = nif_parser_parse(&parser);
+
+        if (nif_has_error(&errors)) {
+            nif_error_print(&errors, stderr);
+            nif_error_free(&errors);
+            nif_arena_destroy(&arena);
+            free(src);
+            return 1;
+        }
+
+        /* Codegen → C or ASM */
+        NifCodegen cg;
+        if (strcmp(target, "x64") == 0) {
+            nif_codegen_x64_init(&cg, &arena, &intern, &errors);
+        } else {
+            nif_codegen_c_init(&cg, &arena, &intern, &errors);
+        }
+
+        FILE *outf = fopen(output, "w");
+        if (!outf) {
+            fprintf(stderr, "Error: cannot write '%s'\n", output);
+            nif_error_free(&errors);
+            nif_arena_destroy(&arena);
+            free(src);
+            return 1;
+        }
+
+        if (strcmp(target, "x64") == 0) {
+            nif_codegen_x64_emit(&cg, mod, outf);
+        } else {
+            nif_codegen_c_emit(&cg, mod, outf);
+        }
+        fclose(outf);
+
+        printf("Compiled %s → %s\n", input, output);
+
+        if (strcmp(cmd, "run") == 0) {
+            char cmdline[1024];
+            if (strcmp(target, "x64") == 0) {
+                /* Assemble + link: no libc needed for x64 target */
+                snprintf(cmdline, sizeof(cmdline), 
+                    "as %s -o %s.o && ld -o %s.bin %s.o -e _start 2>&1",
+                    output, output, output, output);
+            } else {
+                snprintf(cmdline, sizeof(cmdline), "%s -o %s.bin %s -lm 2>&1", cc, output, output);
+            }
+            printf("Link..."); fflush(stdout);
+            int ret = system(cmdline);
+            if (ret == 0) {
+                snprintf(cmdline, sizeof(cmdline), "./%s.bin", output);
+                ret = system(cmdline);
+            }
+            return ret;
+        }
+
+        nif_error_free(&errors);
+        nif_arena_destroy(&arena);
+        free(src);
+        return 0;
+    }
+
+    print_usage();
+    return 1;
+}
