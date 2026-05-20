@@ -59,3 +59,28 @@
 - [ ] Runtime: array/slice types, map
 - [ ] Standard library
 - [ ] LSP server
+
+## 2026-05-20 (late) — v0.6.1: Symbol Table, Recursive Calls, Newton sqrt
+
+### x64 Backend v6.1
+- **Symbol table (FnInfo)**: Two-pass codegen. Pass 1 builds function table (name, mangled, is_extern, is_vararg, returns_float). Pass 2 emits code using table lookups.
+- **Self-defined function calls**: Newton sqrt with float64 param/return works correctly on x64. Float params via XMM0, float return via XMM0 → RAX.
+- **Recursive method calls**: `fib()` on `i32` works correctly (20 deep!). `is_float_expr(EXPR_METHOD)` uses fn_lookup instead of hardcoded `return 1`.
+- **Float negation**: Fixed ordering — `movq xmm0, rax` BEFORE `mov rax, mask`.
+- **π 100M**: 0.36s (down from 0.64s, 1.8x improvement).
+
+### Known Issues
+- **04_iterative_fib**: GP register conflict across loop iterations. Root cause: flush() generates compile-time register save instructions, but registers are reused across iterations. Fix requires callee-save r12-r15 in emit_fn OR liveness-aware register allocation.
+- **03_struct.len()**: struct method calling extern `sqrt` returns 0 (field access inside impl broken on x64).
+
+### Examples (x64 pass/fail)
+| Example | Status | Notes |
+|---------|--------|-------|
+| 01_basic | ✅ | Arithmetic |
+| 02_pi (10M) | ✅ | Float while loop |
+| 03_struct | ⚠️ | dot=32 ✓, len=0 ✗ |
+| 04_iterative_fib | ❌ | GP cache conflict |
+| 05_recursive_fib | ✅ | Method calls correct |
+| 06_newton_sqrt | ✅ | Self-fn + extern sqrt |
+| pi (100M) | ✅ | 0.36s |
+| self_lexer2 | ✅ | 85 tokens correct |

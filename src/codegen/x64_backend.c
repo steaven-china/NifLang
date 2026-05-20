@@ -1,4 +1,4 @@
-/* x64 backend v6 — symbol-table driven */
+/* x64 backend v0.6.1 — symbol-table driven */
 #include "niflang/core.h"
 #include "niflang/ast.h"
 #include "niflang/codegen.h"

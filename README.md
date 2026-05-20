@@ -1,4 +1,4 @@
-# Niflang v5.1
+# Niflang v0.6.1
 
 **TypeScript feel, C speed.** A statically-typed, function-oriented language that compiles to native code via C or directly to x86_64 assembly.
 
