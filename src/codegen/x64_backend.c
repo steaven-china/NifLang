@@ -498,7 +498,7 @@ static void emit_stmt(NifStmt *s, NifCodegen *cg) {
     /* ── return ───────────────────────────────────── */
     case STMT_RETURN:
         if (s->ret.value) emit_expr(s->ret.value, cg);
-        n("    add rsp, 256\n    pop r15\n    pop r14\n    pop r13\n    pop r12\n    leave\n    ret\n");
+        n("    add rsp, 1024\n    pop r15\n    pop r14\n    pop r13\n    pop r12\n    leave\n    ret\n");
         break;
 
     /* ── if / else ────────────────────────────────── */
@@ -600,7 +600,7 @@ static void emit_fn(NifDecl *d, NifCodegen *cg) {
     Fn *f = fn_find(d->fn.name);
     const char *nm = f ? f->mangled : d->fn.name;
     n(".global %s\n%s:\n    push rbp\n    mov rbp, rsp\n", nm, nm);
-    n("    push r12\n    push r13\n    push r14\n    push r15\n    sub rsp, 256\n");
+    n("    push r12\n    push r13\n    push r14\n    push r15\n    sub rsp, 1024\n");
 
     /* receive parameters */
     const char *gr[] = {"rdi", "rsi", "rdx", "rcx", "r8", "r9"};
@@ -620,7 +620,7 @@ static void emit_fn(NifDecl *d, NifCodegen *cg) {
 
     /* return value + restore */
     if (f && f->ret == TY_F64) n("    movq xmm0, rax\n");
-    n("    add rsp, 256\n    pop r15\n    pop r14\n    pop r13\n    pop r12\n    leave\n    ret\n");
+    n("    add rsp, 1024\n    pop r15\n    pop r14\n    pop r13\n    pop r12\n    leave\n    ret\n");
 }
 
 /* ═══════════════════════════════════════════════════════
