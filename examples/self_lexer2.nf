@@ -9,17 +9,18 @@ extern nif_str_at(s: string, i: i32): i32
 extern nif_str_ncmp(a: string, b: string, n: i32): i32
 extern nif_read_file(path: string): string
 
-fn is_alpha(c: i32): i32 { if c >= 65 { if c <= 90 { 1 } else { 0 } } else if c >= 97 { if c <= 122 { 1 } else { 0 } } else if c == 95 { 1 } else { 0 } }
+fn is_alpha(c: i32): i32 { if c >= 97 { if c <= 122 { 1 } else { 0 } } else if c >= 65 { if c <= 90 { 1 } else { 0 } } else if c == 95 { 1 } else { 0 } }
 fn is_digit(c: i32): i32 { if c >= 48 { if c <= 57 { 1 } else { 0 } } else { 0 } }
 fn is_alnum(c: i32): i32 { if is_alpha(c) == 1 { 1 } else { is_digit(c) } }
 
 fn print_tok(kind: i32, src: string, start: i32, len: i32): void {
-    if kind == 0 { nif_print_str("ID\t") }
-    else if kind == 1 { nif_print_str("INT\t") }
-    else if kind == 2 { nif_print_str("STR\t") }
-    else if kind == 3 { nif_print_str("KW\t") }
-    else if kind == 4 { nif_print_str("OP\t") }
-    else { nif_print_str("?\t") }
+    ks := "?"
+    if kind == 0 { ks = "ID\t" }
+    else if kind == 1 { ks = "INT\t" }
+    else if kind == 2 { ks = "STR\t" }
+    else if kind == 3 { ks = "KW\t" }
+    else if kind == 4 { ks = "OP\t" }
+    nif_print_str(ks)
     nif_print_substr(src, start, len)
     nif_putchar(10)
 }
