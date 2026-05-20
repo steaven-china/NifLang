@@ -1,4 +1,4 @@
-/* nif_runtime — minimal runtime for self-hosting */
+/* nif_runtime v2 — for self-hosting lexer */
 #include <stdint.h>
 #include <stddef.h>
 #include <stdlib.h>
@@ -9,10 +9,14 @@
 void *nif_alloc(int64_t size) { return malloc(size); }
 void nif_free(void *p) { free(p); }
 
+/* Memory */
+void nif_memcpy(void *d, const void *s, int64_t n) { memcpy(d, s, n); }
+
 /* Strings */
 int64_t nif_str_len(const char *s) { return strlen(s); }
 int64_t nif_str_at(const char *s, int64_t i) { return (unsigned char)s[i]; }
 int64_t nif_str_cmp(const char *a, const char *b) { return strcmp(a, b); }
+int64_t nif_str_ncmp(const char *a, const char *b, int64_t n) { return strncmp(a, b, n); }
 
 /* I/O */
 void nif_putchar(int64_t c) { putchar((char)c); }
@@ -28,5 +32,8 @@ char *nif_read_file(const char *path) {
     fclose(f);
     return buf;
 }
-void nif_print_int(int64_t n) { printf("%ld", n); }
+void nif_print_substr(const char *s, int64_t start, int64_t len) {
+    for (int64_t i = 0; i < len; i++) putchar(s[start + i]);
+}
 void nif_print_str(const char *s) { printf("%s", s); }
+void nif_print_int(int64_t n) { printf("%ld", n); }

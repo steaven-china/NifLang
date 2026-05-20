@@ -423,13 +423,12 @@ static void emit_stmt(NifStmt *s, FILE *out, NifCodegen *cg) {
     switch (s->kind) {
     case STMT_BLOCK: {
         bool saved_in_fn = cg->in_fn_body;
-        cg->in_fn_body = false; /* nested blocks don't auto-return */
+        /* Keep in_fn_body for if/else branches (they can return) */
         fputs("{\n", out);
         cg->indent++;
         for (int i = 0; i < s->block.count; i++) {
             emit_indent(out, cg->indent);
-            /* Auto-return only in function body, not nested blocks */
-            if (saved_in_fn && i == s->block.count - 1 && s->block.stmts[i]->kind == STMT_EXPR) {
+            if (cg->in_fn_body && i == s->block.count - 1 && s->block.stmts[i]->kind == STMT_EXPR) {
                 fputs("return ", out);
                 emit_expr(s->block.stmts[i]->expr.expr, out, cg);
                 fputs(";\n", out);
@@ -441,7 +440,6 @@ static void emit_stmt(NifStmt *s, FILE *out, NifCodegen *cg) {
         cg->indent--;
         emit_indent(out, cg->indent);
         fputc('}', out);
-        cg->in_fn_body = saved_in_fn;
         break;
     }
 
@@ -465,17 +463,22 @@ static void emit_stmt(NifStmt *s, FILE *out, NifCodegen *cg) {
         }
         break;
 
-    case STMT_WHILE:
+    case STMT_WHILE: {
         fputs("while (", out);
         emit_expr(s->while_stmt.cond, out, cg);
         fputs(") ", out);
+        bool saved = cg->in_fn_body; cg->in_fn_body = false;
         emit_stmt(s->while_stmt.body, out, cg);
+        cg->in_fn_body = saved;
         break;
-
-    case STMT_LOOP:
+    }
+    case STMT_LOOP: {
         fputs("while (1) ", out);
+        bool saved = cg->in_fn_body; cg->in_fn_body = false;
         emit_stmt(s->loop_stmt.body, out, cg);
+        cg->in_fn_body = saved;
         break;
+    }
 
     case STMT_BREAK:
         fputs("break;", out);

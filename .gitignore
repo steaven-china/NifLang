@@ -8,3 +8,5 @@ niflang
 tests/*_*
 examples/*.c
 examples/*.bin
+*.c.bin
+examples/*.c
