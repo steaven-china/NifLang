@@ -32,6 +32,14 @@ static void str_emit(void) {
     N(".section .text\n");
 }
 
+/* ── scratch area for arrays/structs (rotating) ──────── */
+static int scratch_off;
+static int scratch_alloc(int sz) {
+    int base = 256 - scratch_off;
+    scratch_off = (scratch_off + sz + 16) % 160;
+    return base;
+}
+
 /* ── registers ─────────────────────────────────────── */
 static const char *gp[] = {"r12","r13","r14","r15"};
 static int gp_used[4];
@@ -42,7 +50,7 @@ static int xmm_used[4]; /* xmm8-xmm11 */
 static int xmm_alloc(void) { for(int i=0;i<4;i++) if(!xmm_used[i]){xmm_used[i]=1;return i+8;} return -1; }
 
 /* ── variables ─────────────────────────────────────── */
-typedef struct { const char *name; int reg, xr, off; bool is_float; } LV;
+typedef struct { const char *name; int reg, xr, off; bool is_float, elem_float; } LV;
 static LV *vars; static int nvar, frame;
 static int var_reg(const char *n) { for(int i=0;i<nvar;i++) if(!strcmp(vars[i].name,n)) return vars[i].reg; return -1; }
 static int var_xr(const char *n) { for(int i=0;i<nvar;i++) if(!strcmp(vars[i].name,n)) return vars[i].xr; return -1; }
@@ -52,7 +60,7 @@ static int var_add(const char *n, bool is_fl) {
     vars = realloc(vars, (nvar+1)*sizeof(LV));
     frame += 8;
     int r = is_fl ? xmm_alloc() : gp_alloc();
-    vars[nvar++] = (LV){n, is_fl ? -1 : r, is_fl ? r : -1, -40 - frame, is_fl};
+    vars[nvar++] = (LV){n, is_fl ? -1 : r, is_fl ? r : -1, -40 - frame, is_fl, false};
     return r;
 }
 
@@ -70,6 +78,14 @@ static bool expr_is_float(NifExpr *e) {
     switch (e->kind) {
     case EXPR_FLOAT: return true;
     case EXPR_BINARY: return expr_is_float(e->binary.lhs) || expr_is_float(e->binary.rhs);
+    case EXPR_INDEX: {
+        if (e->index.base->kind == EXPR_IDENT) {
+            for (int i = 0; i < nvar; i++)
+                if (!strcmp(vars[i].name, e->index.base->ident))
+                    return vars[i].elem_float;
+        }
+        return false;
+    }
     case EXPR_UNARY: return expr_is_float(e->unary.operand);
     case EXPR_IDENT: return var_is_float(e->ident);
     default: return false;
@@ -99,6 +115,25 @@ static void emit_expr(NifExpr *e) {
         }
         break;
     case EXPR_STRING: N("    lea rax, [rip + .str%d]\n", str_add(e->str)); break;
+    case EXPR_ARRAY_LIT: {
+        int count = e->array_lit.count;
+        int sz = count * 8;
+        int base = scratch_alloc(sz);
+        for (int i = 0; i < count; i++) {
+            emit_expr(e->array_lit.items[i]);
+            N("    mov [rbp - %d], rax\n", base - i * 8);
+        }
+        N("    lea rax, [rbp - %d]\n", base);
+        break;
+    }
+    case EXPR_INDEX: {
+        emit_expr(e->index.base);
+        N("    push rax\n");
+        emit_expr(e->index.index);
+        N("    pop rbx\n");
+        N("    mov rax, [rbx + rax*8]\n");
+        break;
+    }
     case EXPR_IDENT: {
         int xr = var_xr(e->ident);
         if (xr >= 0) N("    movq rax, xmm%d\n", xr);
@@ -208,6 +243,11 @@ static void emit_stmt(NifStmt *s) {
             if (is_fl) N("    movq xmm%d, rax\n", r);
             else N("    mov %s, rax\n", gp[r]);
         }
+        /* track element type for arrays */
+        if (s->var.init && s->var.init->kind == EXPR_ARRAY_LIT && s->var.init->array_lit.count > 0) {
+            for (int i = 0; i < nvar; i++) if (!strcmp(vars[i].name, s->var.name))
+                vars[i].elem_float = expr_is_float(s->var.init->array_lit.items[0]);
+        }
         for (int i = 0; i < nvar; i++) if (!strcmp(vars[i].name, s->var.name))
             N("    mov [rbp%d], rax\n", vars[i].off);
         break;
@@ -223,6 +263,12 @@ static void emit_stmt(NifStmt *s) {
             }
             for (int i = 0; i < nvar; i++) if (!strcmp(vars[i].name, s->assign.lhs->ident))
                 N("    mov [rbp%d], rax\n", vars[i].off);
+        } else if (s->assign.lhs->kind == EXPR_INDEX) {
+            emit_expr(s->assign.rhs); N("    push rax\n");
+            emit_expr(s->assign.lhs->index.base); N("    push rax\n");
+            emit_expr(s->assign.lhs->index.index);
+            N("    pop rbx\n    pop rcx\n");
+            N("    mov [rbx + rax*8], rcx\n");
         }
         break;
     case STMT_IF: {
