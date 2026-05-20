@@ -70,6 +70,7 @@ static bool expr_is_float(NifExpr *e) {
     switch (e->kind) {
     case EXPR_FLOAT: return true;
     case EXPR_BINARY: return expr_is_float(e->binary.lhs) || expr_is_float(e->binary.rhs);
+    case EXPR_UNARY: return expr_is_float(e->unary.operand);
     case EXPR_IDENT: return var_is_float(e->ident);
     default: return false;
     }
@@ -85,6 +86,18 @@ static void emit_expr(NifExpr *e) {
     case EXPR_INT: N("    mov rax, %" PRIu64 "\n", e->i64); break;
     case EXPR_FLOAT: { uint64_t b; memcpy(&b, &e->f64, 8);
         N("    mov rax, 0x%llx\n", (unsigned long long)b); break; }
+    case EXPR_UNARY:
+        emit_expr(e->unary.operand);
+        if (e->op == TOK_MINUS && expr_is_float(e)) {
+            N("    movq xmm0, rax\n");
+            N("    mov rax, 0x8000000000000000\n");
+            N("    movq xmm1, rax\n");
+            N("    xorpd xmm0, xmm1\n");
+            N("    movq rax, xmm0\n");
+        } else if (e->op == TOK_MINUS) {
+            N("    neg rax\n");
+        }
+        break;
     case EXPR_STRING: N("    lea rax, [rip + .str%d]\n", str_add(e->str)); break;
     case EXPR_IDENT: {
         int xr = var_xr(e->ident);
@@ -100,10 +113,15 @@ static void emit_expr(NifExpr *e) {
     case EXPR_BINARY: {
         bool fl = expr_is_float(e);
         if (fl) {
-            /* float path */
-            emit_expr(e->binary.rhs); if (!expr_is_float(e->binary.rhs)) N("    cvtsi2sd xmm1, rax\n"); else N("    movq xmm1, rax\n");
-            N("    push rax\n"); emit_expr(e->binary.lhs); if (!expr_is_float(e->binary.lhs)) N("    cvtsi2sd xmm0, rax\n"); else N("    movq xmm0, rax\n");
-            N("    pop rbx\n    movq xmm1, rbx\n"); switch (e->op) {
+            /* float path: eval RHS→xmm1, save to stack, eval LHS→xmm0, restore RHS */
+            emit_expr(e->binary.rhs);
+            if (!expr_is_float(e->binary.rhs)) N("    cvtsi2sd xmm1, rax\n"); else N("    movq xmm1, rax\n");
+            N("    movq rax, xmm1  # float bits → rax\n"); /* ensure RAX has float bits */
+            N("    push rax  # save RHS on stack\n");
+            emit_expr(e->binary.lhs);
+            if (!expr_is_float(e->binary.lhs)) N("    cvtsi2sd xmm0, rax\n"); else N("    movq xmm0, rax\n");
+            N("    pop rbx\n    movq xmm1, rbx\n"); /* restore RHS */
+            switch (e->op) {
             case TOK_PLUS: N("    addsd xmm0, xmm1\n"); break;
             case TOK_MINUS:N("    subsd xmm0, xmm1\n"); break;
             case TOK_STAR: N("    mulsd xmm0, xmm1\n"); break;
