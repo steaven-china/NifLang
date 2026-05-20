@@ -153,32 +153,33 @@ static void emit_expr(NifExpr *e) {
     case EXPR_BINARY: {
         bool fl = expr_is_float(e);
         if (fl) {
-            /* float path: eval RHS→xmm1, save to stack, eval LHS→xmm0, restore RHS */
+            static int xsp = 0;
+            int tmp = 12 + (xsp++);
             emit_expr(e->binary.rhs);
-            if (!expr_is_float(e->binary.rhs)) N("    cvtsi2sd xmm1, rax\n"); else N("    movq xmm1, rax\n");
-            N("    movq rax, xmm1  # float bits → rax\n"); /* ensure RAX has float bits */
-            N("    push rax  # save RHS on stack\n");
+            if (!expr_is_float(e->binary.rhs)) N("    cvtsi2sd xmm%d, rax\n", tmp);
+            else N("    movq xmm%d, rax\n", tmp);
             emit_expr(e->binary.lhs);
-            if (!expr_is_float(e->binary.lhs)) N("    cvtsi2sd xmm0, rax\n"); else N("    movq xmm0, rax\n");
-            N("    pop rbx\n    movq xmm1, rbx\n"); /* restore RHS */
+            if (!expr_is_float(e->binary.lhs)) N("    cvtsi2sd xmm0, rax\n");
+            else N("    movq xmm0, rax\n");
+            xsp--;
             switch (e->op) {
-            case TOK_PLUS: N("    addsd xmm0, xmm1\n"); break;
-            case TOK_MINUS:N("    subsd xmm0, xmm1\n"); break;
-            case TOK_STAR: N("    mulsd xmm0, xmm1\n"); break;
-            case TOK_SLASH:N("    divsd xmm0, xmm1\n"); break;
-            case TOK_EQEQ: case TOK_NOTEQ: case TOK_LT: case TOK_GT: case TOK_LTEQ: case TOK_GTEQ:
-                N("    comisd xmm0, xmm1\n");
-                switch (e->op) { case TOK_EQEQ:N("    sete al\n");break; case TOK_NOTEQ:N("    setne al\n");break;
-                case TOK_LT:N("    setb al\n");break; case TOK_GT:N("    seta al\n");break;
-                case TOK_LTEQ:N("    setbe al\n");break; case TOK_GTEQ:N("    setae al\n");break; default:break; }
-                N("    movzx rax, al\n"); return; /* skip movq */
+            case TOK_PLUS: N("    addsd xmm0, xmm%d\n", tmp); break;
+            case TOK_MINUS:N("    subsd xmm0, xmm%d\n", tmp); break;
+            case TOK_STAR: N("    mulsd xmm0, xmm%d\n", tmp); break;
+            case TOK_SLASH:N("    divsd xmm0, xmm%d\n", tmp); break;
             default: break;
             }
             N("    movq rax, xmm0\n");
         } else {
-            /* int path */
-            emit_expr(e->binary.rhs); N("    push rax\n");
-            emit_expr(e->binary.lhs); N("    pop rbx\n");
+            bool simple = (e->binary.lhs->kind == EXPR_IDENT || e->binary.lhs->kind == EXPR_INT)
+                       && (e->binary.rhs->kind == EXPR_IDENT || e->binary.rhs->kind == EXPR_INT);
+            if (simple) {
+                emit_expr(e->binary.rhs); N("    mov rbx, rax\n");
+                emit_expr(e->binary.lhs);
+            } else {
+                emit_expr(e->binary.rhs); N("    push rax\n");
+                emit_expr(e->binary.lhs); N("    pop rbx\n");
+            }
             switch (e->op) {
             case TOK_PLUS: N("    add rax, rbx\n"); break;
             case TOK_MINUS:N("    sub rax, rbx\n"); break;
