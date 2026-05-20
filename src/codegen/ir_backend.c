@@ -37,15 +37,22 @@ static const char *gp[] = {"r12","r13","r14","r15"};
 static int gp_used[4];
 static int gp_alloc(void) { for(int i=0;i<4;i++) if(!gp_used[i]){gp_used[i]=1;return i;} return -1; }
 
+/* XMM registers for float variables */
+static int xmm_used[4]; /* xmm8-xmm11 */
+static int xmm_alloc(void) { for(int i=0;i<4;i++) if(!xmm_used[i]){xmm_used[i]=1;return i+8;} return -1; }
+
 /* ── variables ─────────────────────────────────────── */
-typedef struct { const char *name; int reg, off; } LV;
+typedef struct { const char *name; int reg, xr, off; bool is_float; } LV;
 static LV *vars; static int nvar, frame;
 static int var_reg(const char *n) { for(int i=0;i<nvar;i++) if(!strcmp(vars[i].name,n)) return vars[i].reg; return -1; }
-static int var_add(const char *n) {
-    for(int i=0;i<nvar;i++) if(!strcmp(vars[i].name,n)) return vars[i].reg;
+static int var_xr(const char *n) { for(int i=0;i<nvar;i++) if(!strcmp(vars[i].name,n)) return vars[i].xr; return -1; }
+static bool var_is_float(const char *n) { for(int i=0;i<nvar;i++) if(!strcmp(vars[i].name,n)) return vars[i].is_float; return false; }
+static int var_add(const char *n, bool is_fl) {
+    for(int i=0;i<nvar;i++) if(!strcmp(vars[i].name,n)) return is_fl ? vars[i].xr : vars[i].reg;
     vars = realloc(vars, (nvar+1)*sizeof(LV));
-    frame += 8; int r = gp_alloc();
-    vars[nvar++] = (LV){n, r, -40 - frame};
+    frame += 8;
+    int r = is_fl ? xmm_alloc() : gp_alloc();
+    vars[nvar++] = (LV){n, is_fl ? -1 : r, is_fl ? r : -1, -40 - frame, is_fl};
     return r;
 }
 
@@ -56,6 +63,17 @@ static int L(void) { static int lbl=100; return ++lbl; }
 /* forward */
 static void emit_expr(NifExpr *e);
 static void emit_stmt(NifStmt *s);
+static bool expr_is_float(NifExpr *e);
+
+static bool expr_is_float(NifExpr *e) {
+    if (!e) return false;
+    switch (e->kind) {
+    case EXPR_FLOAT: return true;
+    case EXPR_BINARY: return expr_is_float(e->binary.lhs) || expr_is_float(e->binary.rhs);
+    case EXPR_IDENT: return var_is_float(e->ident);
+    default: return false;
+    }
+}
 
 /* ═══════════════════════════════════════════════════════
    EXPRESSIONS
@@ -69,38 +87,80 @@ static void emit_expr(NifExpr *e) {
         N("    mov rax, 0x%llx\n", (unsigned long long)b); break; }
     case EXPR_STRING: N("    lea rax, [rip + .str%d]\n", str_add(e->str)); break;
     case EXPR_IDENT: {
-        int r = var_reg(e->ident);
-        if (r >= 0) N("    mov rax, %s\n", gp[r]);
-        else { int off = -1; for(int i=0;i<nvar;i++) if(!strcmp(vars[i].name, e->ident)) off=vars[i].off;
-              N("    mov rax, [rbp%d]\n", off); }
-        break;
-    }
-    case EXPR_BINARY:
-        emit_expr(e->binary.rhs); N("    push rax\n");
-        emit_expr(e->binary.lhs); N("    pop rbx\n");
-        switch (e->op) {
-        case TOK_PLUS: N("    add rax, rbx\n"); break;
-        case TOK_MINUS:N("    sub rax, rbx\n"); break;
-        case TOK_STAR: N("    imul rax, rbx\n"); break;
-        case TOK_SLASH:N("    cqo\n    idiv rbx\n"); break;
-        case TOK_EQEQ:N("    cmp rax, rbx\n    sete al\n    movzx rax, al\n"); break;
-        case TOK_NOTEQ:N("    cmp rax, rbx\n    setne al\n    movzx rax, al\n"); break;
-        case TOK_LT:  N("    cmp rax, rbx\n    setl al\n    movzx rax, al\n"); break;
-        case TOK_GT:  N("    cmp rax, rbx\n    setg al\n    movzx rax, al\n"); break;
-        case TOK_LTEQ:N("    cmp rax, rbx\n    setle al\n    movzx rax, al\n"); break;
-        case TOK_GTEQ:N("    cmp rax, rbx\n    setge al\n    movzx rax, al\n"); break;
-        default: break;
+        int xr = var_xr(e->ident);
+        if (xr >= 0) N("    movq rax, xmm%d\n", xr);
+        else {
+            int r = var_reg(e->ident);
+            if (r >= 0) N("    mov rax, %s\n", gp[r]);
+            else { int off = -1; for(int i=0;i<nvar;i++) if(!strcmp(vars[i].name, e->ident)) off=vars[i].off;
+                  N("    mov rax, [rbp%d]\n", off); }
         }
         break;
+    }
+    case EXPR_BINARY: {
+        bool fl = expr_is_float(e);
+        if (fl) {
+            /* float path */
+            emit_expr(e->binary.rhs); if (!expr_is_float(e->binary.rhs)) N("    cvtsi2sd xmm1, rax\n"); else N("    movq xmm1, rax\n");
+            N("    push rax\n"); emit_expr(e->binary.lhs); if (!expr_is_float(e->binary.lhs)) N("    cvtsi2sd xmm0, rax\n"); else N("    movq xmm0, rax\n");
+            N("    pop rbx\n    movq xmm1, rbx\n"); switch (e->op) {
+            case TOK_PLUS: N("    addsd xmm0, xmm1\n"); break;
+            case TOK_MINUS:N("    subsd xmm0, xmm1\n"); break;
+            case TOK_STAR: N("    mulsd xmm0, xmm1\n"); break;
+            case TOK_SLASH:N("    divsd xmm0, xmm1\n"); break;
+            case TOK_EQEQ: case TOK_NOTEQ: case TOK_LT: case TOK_GT: case TOK_LTEQ: case TOK_GTEQ:
+                N("    comisd xmm0, xmm1\n");
+                switch (e->op) { case TOK_EQEQ:N("    sete al\n");break; case TOK_NOTEQ:N("    setne al\n");break;
+                case TOK_LT:N("    setb al\n");break; case TOK_GT:N("    seta al\n");break;
+                case TOK_LTEQ:N("    setbe al\n");break; case TOK_GTEQ:N("    setae al\n");break; default:break; }
+                N("    movzx rax, al\n"); return; /* skip movq */
+            default: break;
+            }
+            N("    movq rax, xmm0\n");
+        } else {
+            /* int path */
+            emit_expr(e->binary.rhs); N("    push rax\n");
+            emit_expr(e->binary.lhs); N("    pop rbx\n");
+            switch (e->op) {
+            case TOK_PLUS: N("    add rax, rbx\n"); break;
+            case TOK_MINUS:N("    sub rax, rbx\n"); break;
+            case TOK_STAR: N("    imul rax, rbx\n"); break;
+            case TOK_SLASH:N("    cqo\n    idiv rbx\n"); break;
+            case TOK_EQEQ:N("    cmp rax, rbx\n    sete al\n    movzx rax, al\n"); break;
+            case TOK_NOTEQ:N("    cmp rax, rbx\n    setne al\n    movzx rax, al\n"); break;
+            case TOK_LT:  N("    cmp rax, rbx\n    setl al\n    movzx rax, al\n"); break;
+            case TOK_GT:  N("    cmp rax, rbx\n    setg al\n    movzx rax, al\n"); break;
+            case TOK_LTEQ:N("    cmp rax, rbx\n    setle al\n    movzx rax, al\n"); break;
+            case TOK_GTEQ:N("    cmp rax, rbx\n    setge al\n    movzx rax, al\n"); break;
+            default: break;
+            }
+        }
+        break;
+    }
     case EXPR_CALL: {
         const char *nm = e->call.callee->kind==EXPR_IDENT ? e->call.callee->ident : "???";
         int na = e->call.arg_count;
-        for (int i = na-1; i >= 0; i--) { emit_expr(e->call.args[i]); N("    push rax\n"); }
-        const char *ar[] = {"rdi","rsi","rdx","rcx","r8","r9"};
-        for (int i = 0; i < na && i < 6; i++) N("    pop %s\n", ar[i]);
-        for (int i = 6; i < na; i++) N("    pop rax\n");
+        bool is_printf = !strcmp(nm, "printf");
+        
+        /* save caller GP regs */
         N("    push r12\n    push r13\n    push r14\n    push r15\n");
-        N("    xor rax, rax\n    call %s\n", fn_mangle(nm));
+        
+        for (int i = na-1; i >= 0; i--) { emit_expr(e->call.args[i]); N("    push rax\n"); }
+        const char *ar[] = {"rdi","rsi","rdx","rcx","r8","r9"}; int gi = 0;
+        int xi = 0;
+        for (int i = 0; i < na && gi < 6; i++) {
+            if (is_printf && i > 0 && expr_is_float(e->call.args[i])) {
+                N("    pop rax\n    movq xmm%d, rax\n", xi++);
+            } else {
+                N("    pop %s\n", ar[gi++]);
+            }
+        }
+        for (int i = 6; i < na; i++) N("    pop rax\n");
+        
+        if (is_printf) N("    mov eax, %d\n", xi);
+        else N("    xor rax, rax\n");
+        
+        N("    call %s\n", fn_mangle(nm));
         N("    pop r15\n    pop r14\n    pop r13\n    pop r12\n");
         break;
     }
@@ -122,9 +182,14 @@ static void emit_stmt(NifStmt *s) {
         if (s->ret.value) emit_expr(s->ret.value);
         N("    leave\n    ret\n"); break;
     case STMT_VAR: {
-        int r = var_add(s->var.name);
+        bool is_fl = s->var.type ? s->var.type->kind == TYPE_F64
+                    : (s->var.init ? expr_is_float(s->var.init) : false);
+        int r = var_add(s->var.name, is_fl);
         if (s->var.init) emit_expr(s->var.init); else N("    xor rax, rax\n");
-        if (r >= 0) N("    mov %s, rax\n", gp[r]);
+        if (r >= 0) {
+            if (is_fl) N("    movq xmm%d, rax\n", r);
+            else N("    mov %s, rax\n", gp[r]);
+        }
         for (int i = 0; i < nvar; i++) if (!strcmp(vars[i].name, s->var.name))
             N("    mov [rbp%d], rax\n", vars[i].off);
         break;
@@ -132,8 +197,12 @@ static void emit_stmt(NifStmt *s) {
     case STMT_ASSIGN:
         if (s->assign.lhs->kind == EXPR_IDENT) {
             emit_expr(s->assign.rhs);
-            int r = var_reg(s->assign.lhs->ident);
-            if (r >= 0) N("    mov %s, rax\n", gp[r]);
+            bool is_fl = var_is_float(s->assign.lhs->ident);
+            int r = is_fl ? var_xr(s->assign.lhs->ident) : var_reg(s->assign.lhs->ident);
+            if (r >= 0) {
+                if (is_fl) N("    movq xmm%d, rax\n", r);
+                else N("    mov %s, rax\n", gp[r]);
+            }
             for (int i = 0; i < nvar; i++) if (!strcmp(vars[i].name, s->assign.lhs->ident))
                 N("    mov [rbp%d], rax\n", vars[i].off);
         }
@@ -182,7 +251,7 @@ static void emit_fn(NifDecl *d) {
     N(".global %s\n%s:\n    push rbp\n    mov rbp, rsp\n    sub rsp, 256\n", label, label);
     const char *pr[] = {"rdi","rsi","rdx","rcx","r8","r9"};
     for (int i = 0; i < d->fn.param_count; i++) {
-        int r = var_add(d->fn.params[i].name);
+        int r = var_add(d->fn.params[i].name, false);
         if (r >= 0 && i < 6) N("    mov %s, %s\n", gp[r], pr[i]);
     }
     emit_stmt(d->fn.body);
