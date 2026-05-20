@@ -515,6 +515,49 @@ static void emit_stmt(NifStmt *s, NifCodegen *cg) {
         break;
     }
 
+    /* ── for (i in n) — compiled as while i < n ──── */
+    case STMT_FOR: {
+        /* var = 0 */
+        const char *v = s->for_stmt.var;
+        Var *lv = var_add(v, TY_I32);
+        n("    xor rax, rax\n");
+        n("    mov [rbp%d], rax\n", lv->off);
+        int rg = gp_alloc(v);
+        if (rg >= 0) n("    mov %s, rax\n", gp_name(rg));
+
+        int ls = L(), le = L();
+        loop_start[loop_depth] = ls;
+        loop_end[loop_depth] = le;
+        loop_depth++;
+
+        n(".L%d:\n", ls);
+        /* condition: var < iter */
+        emit_expr(s->for_stmt.iter, cg);  /* RAX = iter */
+        n("    push rax\n");
+        /* read var */
+        { Var *rv = var_find(v);
+          if (rv && rv->rg >= 0) n("    mov rax, %s\n", gp_name(rv->rg));
+          else n("    mov rax, [rbp%d]\n", lv->off); }
+        n("    pop rbx\n");
+        n("    cmp rax, rbx\n    setl al\n    movzx rax, al\n");
+        n("    test rax, rax\n    jz .L%d\n", le);
+
+        emit_stmt(s->for_stmt.body, cg);
+
+        /* var = var + 1 */
+        { Var *rv = var_find(v);
+          if (rv && rv->rg >= 0) n("    mov rax, %s\n", gp_name(rv->rg));
+          else n("    mov rax, [rbp%d]\n", lv->off); }
+        n("    add rax, 1\n");
+        n("    mov [rbp%d], rax\n", lv->off);
+        { int r = gp_alloc(v); if (r >= 0) n("    mov %s, rax\n", gp_name(r)); }
+
+        n("    jmp .L%d\n", ls);
+        n(".L%d:\n", le);
+        loop_depth--;
+        break;
+    }
+
     /* ── while ────────────────────────────────────── */
     case STMT_WHILE: {
         int ls = L(), le = L();
