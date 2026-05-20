@@ -60,7 +60,12 @@ static int var_add(const char *n, bool is_fl) {
     vars = realloc(vars, (nvar+1)*sizeof(LV));
     frame += 8;
     int r = is_fl ? xmm_alloc() : gp_alloc();
-    vars[nvar++] = (LV){n, is_fl ? -1 : r, is_fl ? r : -1, -40 - frame, is_fl, false};
+    int off = -40 - frame;
+    vars[nvar++] = (LV){n, is_fl ? -1 : r, is_fl ? r : -1, off, is_fl, false};
+    /* if register alloc failed, must use memory */
+    if (r < 0) {
+        /* memory-only variable: emit store to ensure value is there */
+    }
     return r;
 }
 
@@ -242,14 +247,16 @@ static void emit_stmt(NifStmt *s) {
         if (r >= 0) {
             if (is_fl) N("    movq xmm%d, rax\n", r);
             else N("    mov %s, rax\n", gp[r]);
+        } else {
+            /* no register available, store to memory */
+            for (int i = 0; i < nvar; i++) if (!strcmp(vars[i].name, s->var.name))
+                N("    mov [rbp%d], rax\n", vars[i].off);
         }
         /* track element type for arrays */
         if (s->var.init && s->var.init->kind == EXPR_ARRAY_LIT && s->var.init->array_lit.count > 0) {
             for (int i = 0; i < nvar; i++) if (!strcmp(vars[i].name, s->var.name))
                 vars[i].elem_float = expr_is_float(s->var.init->array_lit.items[0]);
         }
-        for (int i = 0; i < nvar; i++) if (!strcmp(vars[i].name, s->var.name))
-            N("    mov [rbp%d], rax\n", vars[i].off);
         break;
     }
     case STMT_ASSIGN:
@@ -260,9 +267,10 @@ static void emit_stmt(NifStmt *s) {
             if (r >= 0) {
                 if (is_fl) N("    movq xmm%d, rax\n", r);
                 else N("    mov %s, rax\n", gp[r]);
+            } else {
+                for (int i = 0; i < nvar; i++) if (!strcmp(vars[i].name, s->assign.lhs->ident))
+                    N("    mov [rbp%d], rax\n", vars[i].off);
             }
-            for (int i = 0; i < nvar; i++) if (!strcmp(vars[i].name, s->assign.lhs->ident))
-                N("    mov [rbp%d], rax\n", vars[i].off);
         } else if (s->assign.lhs->kind == EXPR_INDEX) {
             emit_expr(s->assign.rhs); N("    push rax\n");
             emit_expr(s->assign.lhs->index.base); N("    push rax\n");
