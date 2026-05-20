@@ -13,6 +13,10 @@ static int   lbl;
 static void n(const char *fmt, ...) { va_list ap; va_start(ap, fmt); vfprintf(out, fmt, ap); va_end(ap); }
 static int  L(void) { return ++lbl; }
 
+/* loop label stack for break/continue */
+static int loop_start[32], loop_end[32];
+static int loop_depth;
+
 /* string literals → .rodata */
 static char **strs;
 static int    nstrs;
@@ -489,6 +493,9 @@ static void emit_stmt(NifStmt *s, NifCodegen *cg) {
     /* ── while ────────────────────────────────────── */
     case STMT_WHILE: {
         int ls = L(), le = L();
+        loop_start[loop_depth] = ls;
+        loop_end[loop_depth] = le;
+        loop_depth++;
         n(".L%d:\n", ls);
         cg->force_memory = 1;
         emit_expr(s->while_stmt.cond, cg);
@@ -497,8 +504,19 @@ static void emit_stmt(NifStmt *s, NifCodegen *cg) {
         emit_stmt(s->while_stmt.body, cg);
         n("    jmp .L%d\n", ls);
         n(".L%d:\n", le);
+        loop_depth--;
         break;
     }
+
+    /* ── break ───────────────────────────────────── */
+    case STMT_BREAK:
+        if (loop_depth > 0) n("    jmp .L%d\n", loop_end[loop_depth - 1]);
+        break;
+
+    /* ── continue ────────────────────────────────── */
+    case STMT_CONTINUE:
+        if (loop_depth > 0) n("    jmp .L%d\n", loop_start[loop_depth - 1]);
+        break;
 
     default: break;
     }
@@ -510,8 +528,9 @@ static void emit_stmt(NifStmt *s, NifCodegen *cg) {
 
 static void emit_fn(NifDecl *d, NifCodegen *cg) {
     if (!d->fn.body) return;
-    nv = 0; frame = 24; /* skip rbp + r12-r15 save area */
+    nv = 0; frame = 24;
     cg->struct_off = 0;
+    loop_depth = 0;
     Fn *f = fn_find(d->fn.name);
     const char *nm = f ? f->mangled : d->fn.name;
     n(".global %s\n%s:\n    push rbp\n    mov rbp, rsp\n", nm, nm);
