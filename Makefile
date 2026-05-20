@@ -15,7 +15,8 @@ SRCS := $(SRCDIR)/main.c \
         $(SRCDIR)/frontend/lexer.c \
         $(SRCDIR)/frontend/parser.c \
         $(SRCDIR)/codegen/c_backend.c \
-        $(SRCDIR)/codegen/x64_backend.c
+        $(SRCDIR)/codegen/x64_backend.c \
+        $(SRCDIR)/codegen/ir_backend.c
 
 OBJS := $(patsubst $(SRCDIR)/%.c, $(OBJDIR)/%.o, $(SRCS))
 

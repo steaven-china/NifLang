@@ -191,10 +191,12 @@ int main(int argc, char **argv) {
             return 1;
         }
 
-        /* Codegen → C or ASM */
+        /* Codegen → C, ASM, or IR */
         NifCodegen cg;
         if (strcmp(target, "x64") == 0) {
             nif_codegen_x64_init(&cg, &arena, &intern, &errors);
+        } else if (strcmp(target, "ir") == 0) {
+            nif_codegen_ir_init(&cg, &arena, &intern, &errors);
         } else {
             nif_codegen_c_init(&cg, &arena, &intern, &errors);
         }
@@ -208,7 +210,9 @@ int main(int argc, char **argv) {
             return 1;
         }
 
-        if (strcmp(target, "x64") == 0) {
+        if (strcmp(target, "ir") == 0) {
+            nif_codegen_ir_emit(&cg, mod, outf);
+        } else if (strcmp(target, "x64") == 0) {
             nif_codegen_x64_emit(&cg, mod, outf);
         } else {
             nif_codegen_c_emit(&cg, mod, outf);
@@ -219,10 +223,9 @@ int main(int argc, char **argv) {
 
         if (strcmp(cmd, "run") == 0) {
             char cmdline[1024];
-            if (strcmp(target, "x64") == 0) {
-                /* Assemble + link: no libc needed for x64 target */
-                snprintf(cmdline, sizeof(cmdline), 
-                    "as %s -o %s.o && ld -o %s.bin %s.o -e _start 2>&1",
+            if (strcmp(target, "x64") == 0 || strcmp(target, "ir") == 0) {
+                snprintf(cmdline, sizeof(cmdline),
+                    "as %s -o %s.o && gcc -o %s.bin %s.o -no-pie -lm 2>&1",
                     output, output, output, output);
             } else {
                 snprintf(cmdline, sizeof(cmdline), "%s -o %s.bin %s -lm 2>&1", cc, output, output);
