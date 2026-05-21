@@ -10,3 +10,6 @@ examples/*.c
 examples/*.bin
 *.c.bin
 examples/*.c
+*.id2
+*.nam
+*.til
