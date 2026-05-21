@@ -122,13 +122,13 @@ static void emit_expr(NifExpr *e) {
     case EXPR_STRING: N("    lea rax, [rip + .str%d]\n", str_add(e->str)); break;
     case EXPR_ARRAY_LIT: {
         int count = e->array_lit.count;
-        int sz = count * 8;
-        int base = scratch_alloc(sz);
+        int base = scratch_alloc(count * 8 + 8);  /* +8 for length header */
+        N("    mov qword ptr [rbp - %d], %d  # length\n", base, count);
         for (int i = 0; i < count; i++) {
             emit_expr(e->array_lit.items[i]);
-            N("    mov [rbp - %d], rax\n", base - i * 8);
+            N("    mov [rbp - %d], rax\n", base - (i + 1) * 8);
         }
-        N("    lea rax, [rbp - %d]\n", base);
+        N("    lea rax, [rbp - %d]\n", base - 8);  /* ptr to first elem */
         break;
     }
     case EXPR_INDEX: {
@@ -297,6 +297,30 @@ static void emit_stmt(NifStmt *s) {
         emit_expr(s->while_stmt.cond);
         N("    test rax, rax\n    jz .L%d\n", le);
         emit_stmt(s->while_stmt.body);
+        N("    jmp .L%d\n", ls);
+        N(".L%d:\n", le);
+        loop_sp--;
+        break;
+    }
+    case STMT_FOR: {
+        int vreg = var_add(s->for_stmt.var, false);
+        int off = -1;
+        for (int i = 0; i < nvar; i++) if (!strcmp(vars[i].name, s->for_stmt.var)) off = vars[i].off;
+        N("    xor rax, rax\n");
+        if (vreg >= 0) N("    mov %s, rax\n", gp[vreg]);
+        if (off >= 0) N("    mov [rbp%d], rax\n", off);
+        
+        int ls = L(), le = L();
+        loop_ls[loop_sp] = ls; loop_le[loop_sp] = le; loop_sp++;
+        N(".L%d:\n", ls);
+        emit_expr(s->for_stmt.iter); N("    push rax\n");
+        if (vreg >= 0) N("    mov rax, %s\n", gp[vreg]);
+        else if (off >= 0) N("    mov rax, [rbp%d]\n", off);
+        N("    pop rbx\n    cmp rax, rbx\n    setl al\n    movzx rax, al\n");
+        N("    test rax, rax\n    jz .L%d\n", le);
+        emit_stmt(s->for_stmt.body);
+        if (vreg >= 0) N("    add %s, 1\n", gp[vreg]);
+        else if (off >= 0) { N("    mov rax, [rbp%d]\n", off); N("    add rax, 1\n    mov [rbp%d], rax\n", off); }
         N("    jmp .L%d\n", ls);
         N(".L%d:\n", le);
         loop_sp--;
