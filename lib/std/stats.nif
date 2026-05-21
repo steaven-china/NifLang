@@ -1,0 +1,24 @@
+// Niflang Standard Library — stats.nif
+
+extern sqrt(x: f64): f64
+
+fn stats_mean(arr: f64, n: i32): f64 {
+    sum: f64 = 0.0; i := 0
+    while i < n { sum = sum + arr[i]; i = i + 1 }
+    sum / n
+}
+
+fn stats_variance(arr: f64, n: i32): f64 {
+    mean: f64 = stats_mean(arr, n)
+    sum: f64 = 0.0; i := 0
+    while i < n {
+        diff: f64 = arr[i] - mean
+        sum = sum + diff * diff
+        i = i + 1
+    }
+    sum / (n - 1)
+}
+
+fn stats_stddev(arr: f64, n: i32): f64 {
+    sqrt(stats_variance(arr, n))
+}

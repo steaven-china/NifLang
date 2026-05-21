@@ -1,22 +1,14 @@
-// Niflang Standard Library — set.nif  
+// Niflang Standard Library — set.nif
 // Set operations on sorted integer arrays
 
 fn set_has(set: i32, n: i32, val: i32): i32 {
+    found := 0
     lo := 0; hi := n - 1
     while lo <= hi {
         mid := (lo + hi) / 2
-        if set[mid] == val { 1 }
+        if set[mid] == val { found = 1; lo = hi + 1 }
         else if set[mid] < val { lo = mid + 1 }
         else { hi = mid - 1 }
     }
-    0
-}
-
-fn set_insert(set: i32, n: i32, val: i32): i32 {
-    // Returns new count (n or n+1). In-place for now.
-    if set_has(set, n, val) == 1 { n }
-    else {
-        set[n] = val
-        n + 1
-    }
+    found
 }

@@ -10,16 +10,16 @@ Niflang 是一门追求「TypeScript 手感，C 性能」的系统编程语言�
 
 | 文档 | 内容 |
 |------|------|
-| [syntax.nif](syntax.nif) | 词法与语法基础：变量、表达式、运算符、字面量 |
-| [types.nif](types.nif) | 类型系统：标量、复合、指针、类型推导 |
-| [functions.nif](functions.nif) | 函数定义、递归、方法、自动传引用 |
-| [structs.nif](structs.nif) | 结构体定义、impl 块、字段访问 |
-| [control-flow.nif](control-flow.nif) | if/else、while、for、break、continue |
-| [arrays.nif](arrays.nif) | 数组字面量、索引访问、赋值、遍历 |
-| [ffi.nif](ffi.nif) | extern 声明、与 C 互操作、变参函数 |
-| [cli.nif](cli.nif) | 命令行工具、编译后端、AST/Token 导出 |
-| [stdlib.nif](stdlib.nif) | 标准库模块、数学函数、运行时 |
-| [philosophy.nif](philosophy.nif) | 设计哲学：FOP、POP、零开销、自举 |
+| [syntax.md](syntax.md) | 词法与语法基础：变量、表达式、运算符、字面量 |
+| [types.md](types.md) | 类型系统：标量、复合、指针、类型推导 |
+| [functions.md](functions.md) | 函数定义、递归、方法、自动传引用 |
+| [structs.md](structs.md) | 结构体定义、impl 块、字段访问 |
+| [control-flow.md](control-flow.md) | if/else、while、for、break、continue |
+| [arrays.md](arrays.md) | 数组字面量、索引访问、赋值、遍历 |
+| [ffi.md](ffi.md) | extern 声明、与 C 互操作、变参函数 |
+| [cli.md](cli.md) | 命令行工具、编译后端、AST/Token 导出 |
+| [stdlib.md](stdlib.md) | 标准库模块、数学函数、运行时 |
+| [philosophy.md](philosophy.md) | 设计哲学：FOP、POP、零开销、自举 |
 
 ## 30 秒上手
 

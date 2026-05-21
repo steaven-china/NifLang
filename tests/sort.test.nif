@@ -1,0 +1,20 @@
+import std/sort
+extern printf(fmt: string, ...): i32
+
+fn assert_i32(actual: i32, expected: i32, name: string): i32 {
+    if actual == expected { printf("  ✅ %s\n", name); 1 }
+    else { printf("  ❌ %s: expected %d, got %d\n", name, expected, actual); 0 }
+}
+
+fn main(): i32 {
+    failed := 0; ok := 0
+    printf("=== bubble sort ===\n")
+    a := [5, 2, 8, 1, 9, 3]
+    sort_bubble(a, 6)
+    ok = assert_i32(a[0], 1, "a[0]=1"); if ok==0{failed=failed+1}
+    ok = assert_i32(a[5], 9, "a[5]=9"); if ok==0{failed=failed+1}
+    ok = assert_i32(sort_is_sorted(a,6), 1, "is_sorted"); if ok==0{failed=failed+1}
+    
+    if failed == 0 { printf("\n🎉 All passed!\n"); 0 }
+    else { printf("\n💥 %d failed\n", failed); 1 }
+}

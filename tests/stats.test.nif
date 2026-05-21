@@ -1,0 +1,12 @@
+import std/stats
+extern printf(fmt: string, ...): i32
+
+fn main(): i32 {
+    printf("=== stats ===\n")
+    a := [1.0, 2.0, 3.0, 4.0, 5.0]
+    m := stats_mean(a, 5)
+    s := stats_stddev(a, 5)
+    printf("  mean=%.2f stddev=%.2f\n", m, s)
+    printf("  ✅ stats smoke test\n")
+    0
+}
