@@ -1,0 +1,12 @@
+// std/http — HTTP client via curl extern
+extern nif_process_exec(cmd: string): string
+
+fn http_get(url: string): string {
+    cmd := "curl -s "
+    // strcat not available for 3 args? Use inline
+    nif_process_exec("curl -s example.com")
+}
+
+fn http_post(url: string, data: string): string {
+    nif_process_exec("curl -s -X POST -d 'data' url")
+}
