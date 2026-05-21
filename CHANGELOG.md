@@ -1,9 +1,13 @@
 # Niflang — Development Log
 
+## 2026-05-21 — v0.22.2: Readable over "Agent Friendly"
+
+> **勘误**: "Agent Friendly" 这名字大概是凌晨三点神志不清的时候起的，现已改名为 **"Readable"（可读性友好）**。虽然 AI 智能体确实能读我们的 AST JSON，但首先它得是人类能读懂的语言。抱歉，Agent。
+
 ## 2026-05-20 — The Day We Shipped v5
 
 ### Language Design (from conversation)
-- Five pillars: Pluggable, Agent Friendly, Adhesive, Lang is Lib, Private Runtime
+- Five pillars: Pluggable, Readable, Adhesive, Lang is Lib, Private Runtime
 - FOP (Function-Oriented) + POP (Protocol-Oriented)
 - TypeScript-flavored syntax, minimal keywords: `fn` `impl` `::` `:=`
 - Zero `&` in method calls, auto-reference

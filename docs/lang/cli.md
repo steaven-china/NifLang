@@ -21,6 +21,7 @@
 ./niflang run hello.nif              # C 后端 (gcc)
 ./niflang run hello.nif --cc tcc     # C 后端 (tcc，更快编译)
 ./niflang run hello.nif --target x64 # x64 汇编后端
+./niflang run hello.nif --target elf # ELF 二进制直接生成
 ```
 
 默认使用 gcc 编译生成的 C 代码，然后执行。
@@ -33,6 +34,11 @@
 
 # 编译为 x64 汇编
 ./niflang compile hello.nif --target x64 -o hello.s
+
+# 编译为 ELF 可执行文件（无需 gcc/as/ld）
+./niflang compile hello.nif --target elf -o hello
+chmod +x hello
+./hello
 ```
 
 手动编译生成的 C 代码：
@@ -67,26 +73,68 @@ gcc -O2 -o hello hello.c lib/nif_runtime.c
 | `--cc tcc` | 使用 tcc 作为 C 编译器 |
 | `--target c` | C 后端（默认） |
 | `--target x64` | x64 汇编后端 |
+| `--target elf` | ELF 二进制直接生成 |
+| `--target ir` | IR 中间表示 |
 | `-o <文件>` | 指定输出文件 |
 | `--json` | JSON 格式输出（用于 ast/tokens） |
+
+## nifexec — 脚本式运行
+
+创建符号链接或直接调用：
+
+```bash
+ln -s niflang nifexec
+nifexec hello.nif              # 自动编译并运行
+```
+
+或者使用 shebang：
+
+```nif
+#!/usr/bin/env nifexec
+extern printf(fmt: string, ...): i32
+fn main(): i32 {
+    printf("Hello from nifexec!\n")
+    0
+}
+```
+
+```bash
+chmod +x hello.nif
+./hello.nif
+```
+
+## nifmt — 代码格式化
+
+```bash
+nifmt hello.nif                # 格式化到 stdout
+nifmt hello.nif > hello_fmt.nif
+```
+
+基于 token 的简单格式化器，自动缩进和对齐。
 
 ## 构建编译器
 
 ```bash
 make                    # 构建 niflang 编译器
-cmake . -B build && cmake --build build   # CMake 构建
+make test               # 运行基本测试
+make run                # 编译并运行示例
 ```
 
 ## 运行测试
 
 ```bash
-make test               # 运行所有示例和测试
+# 运行所有示例
+for f in examples/*.nif; do ./niflang run "$f"; done
+
+# 运行测试套件
+for f in tests/*.test.nif; do ./niflang run "$f"; done
 ```
 
 ## 性能测试
 
 ```bash
 ./niflang run examples/pi.nif --target x64   # x64 后端
+./niflang run examples/pi.nif --target elf   # ELF 后端
 ./niflang run examples/pi.nif --cc tcc       # tcc 后端
 ./niflang run examples/pi.nif                # gcc 后端
 ```
@@ -107,7 +155,23 @@ niflang/
 ├── niflang-lsp          # LSP 服务器（开发中）
 ├── Makefile
 ├── lib/
-│   └── nif_runtime.c    # 运行时库
+│   ├── nif_runtime.c    # 运行时库
+│   └── std/             # 标准库模块
+│       ├── math.nif
+│       ├── fs.nif
+│       ├── path.nif
+│       ├── env.nif
+│       ├── string.nif
+│       ├── json.nif
+│       ├── time.nif
+│       ├── random.nif
+│       ├── trig.nif
+│       ├── sort.nif
+│       ├── stats.nif
+│       ├── set.nif
+│       ├── array.nif
+│       ├── test.nif
+│       └── prelude.nif
 ├── include/niflang/     # 核心头文件
 │   ├── core.h           # 内存分配、字符串驻留
 │   ├── tok.h            # Token 定义
@@ -120,7 +184,10 @@ niflang/
 │   ├── core/            # 核心模块
 │   ├── ast/             # AST 构造 + JSON
 │   ├── frontend/        # 词法 + 语法分析
-│   ├── codegen/         # C 后端 + x64 后端
+│   ├── codegen/         # C 后端 + x64 后端 + IR 后端
+│   ├── elf/             # ELF/Mach-O 生成器
+│   ├── lsp/             # LSP 服务器
+│   ├── tools/           # nifmt 格式化器
 │   └── main.c           # CLI 入口
 ├── bindings/
 │   └── niflang.h        # 单头文件 C API
@@ -136,18 +203,25 @@ niflang/
 # extern printf(fmt: string, ...): i32
 # fn main(): i32 { printf("Hello\n"); 0 }
 
-# 2. 编译运行
+# 2. 格式化
+nifmt hello.nif
+
+# 3. 编译运行（C 后端）
 ./niflang run hello.nif
 
-# 3. 查看 AST
+# 4. 编译为 ELF（零依赖）
+./niflang compile hello.nif --target elf -o hello
+./hello
+
+# 5. 查看 AST
 ./niflang ast hello.nif --json
 
-# 4. 编译为 C
+# 6. 编译为 C
 ./niflang compile hello.nif -o hello.c
 
-# 5. 手动编译 C
+# 7. 手动编译 C
 gcc -O2 -o hello hello.c lib/nif_runtime.c
 
-# 6. 运行
+# 8. 运行
 ./hello
 ```

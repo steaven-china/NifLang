@@ -111,7 +111,7 @@ NifResult    nif_compile(NifCompiler *c, const char *source, const char *filenam
 /* Compile a file */
 NifResult    nif_compile_file(NifCompiler *c, const char *path);
 
-/* Parse only — return AST as JSON (Agent Friendly) */
+/* Parse only — return AST as JSON (Human-readable) */
 char        *nif_ast_json(NifCompiler *c, const char *source, const char *filename);
 
 /* Tokenize only */
