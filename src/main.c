@@ -235,7 +235,7 @@ int main(int argc, char **argv) {
 
         /* Codegen → C, ASM, IR, or ELF */
         NifCodegen cg;
-        if (strcmp(target, "x64") == 0 || strcmp(target, "elf") == 0) {
+        if (strcmp(target, "x64") == 0 || strcmp(target, "elf") == 0 || strcmp(target, "macho") == 0) {
             nif_codegen_x64_init(&cg, &arena, &intern, &errors);
         } else if (strcmp(target, "ir") == 0) {
             nif_codegen_ir_init(&cg, &arena, &intern, &errors);
@@ -254,7 +254,7 @@ int main(int argc, char **argv) {
 
         if (strcmp(target, "ir") == 0) {
             nif_codegen_ir_emit(&cg, mod, outf);
-        } else if (strcmp(target, "x64") == 0 || strcmp(target, "elf") == 0) {
+        } else if (strcmp(target, "x64") == 0 || strcmp(target, "elf") == 0 || strcmp(target, "macho") == 0) {
             nif_codegen_x64_emit(&cg, mod, outf);
         } else {
             nif_codegen_c_emit(&cg, mod, outf);
