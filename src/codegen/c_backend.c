@@ -478,6 +478,15 @@ static void emit_stmt(NifStmt *s, FILE *out, NifCodegen *cg) {
         cg->in_fn_body = saved;
         break;
     }
+    case STMT_FOR: {
+        fprintf(out, "for (int32_t %s = 0; %s < ", s->for_stmt.var, s->for_stmt.var);
+        emit_expr(s->for_stmt.iter, out, cg);
+        fprintf(out, "; %s++) ", s->for_stmt.var);
+        bool saved = cg->in_fn_body; cg->in_fn_body = false;
+        emit_stmt(s->for_stmt.body, out, cg);
+        cg->in_fn_body = saved;
+        break;
+    }
     case STMT_LOOP: {
         fputs("while (1) ", out);
         bool saved = cg->in_fn_body; cg->in_fn_body = false;
