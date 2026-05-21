@@ -1,3 +1,4 @@
+#include <time.h>
 /* nif_runtime v2 — for self-hosting lexer */
 #include <stdint.h>
 #include <stddef.h>
@@ -57,3 +58,27 @@ int64_t nif_fs_exists(const char *path) {
 
 /* os */
 void nif_exit(int64_t code) { exit((int)code); }
+
+/* ── Process ────────────────────────────────────── */
+char *nif_process_exec(const char *cmd) {
+    char buf[4096]; char *result = NULL; size_t rl = 0;
+    FILE *f = popen(cmd, "r");
+    if (!f) { char *e = malloc(1); e[0] = 0; return e; }
+    while (fgets(buf, sizeof(buf), f)) {
+        size_t l = strlen(buf);
+        result = realloc(result, rl + l + 1);
+        memcpy(result + rl, buf, l); rl += l;
+    }
+    pclose(f);
+    if (result) result[rl] = 0; else { result = malloc(1); result[0] = 0; }
+    return result;
+}
+int64_t nif_process_exit_code(const char *cmd) {
+    return (int64_t)system(cmd);
+}
+
+/* ── Sleep ──────────────────────────────────────── */
+void nif_sleep_ms(int64_t ms) {
+    struct timespec ts = { ms / 1000, (ms % 1000) * 1000000 };
+    nanosleep(&ts, NULL);
+}

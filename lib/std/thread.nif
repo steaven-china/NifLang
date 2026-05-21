@@ -1,0 +1,15 @@
+// Niflang Standard Library — thread.nif
+// POSIX thread wrapper (pthread) via extern
+//
+// Usage:
+//   import std/thread
+//   id := thread_spawn(my_worker)  -- runs fn in new thread
+//   thread_join(id)                 -- wait for completion
+
+extern thread_spawn(fn: i32): i32    // returns thread id
+extern thread_join(id: i32): i32      // wait, returns fn's exit code
+extern thread_sleep(ms: i32): void    // sleep milliseconds
+
+fn spawn(work: i32): i32 { thread_spawn(work) }
+fn join(id: i32): void { id = thread_join(id) }
+fn sleep(ms: i32): void { thread_sleep(ms) }

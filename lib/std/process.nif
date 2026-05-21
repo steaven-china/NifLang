@@ -1,0 +1,8 @@
+// Niflang Standard Library — process.nif
+// Run shell commands
+
+extern nif_process_exec(cmd: string): string
+extern nif_process_exit_code(cmd: string): i32
+
+fn exec(cmd: string): string { nif_process_exec(cmd) }
+fn exit_code(cmd: string): i32 { nif_process_exit_code(cmd) }
