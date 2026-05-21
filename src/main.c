@@ -174,17 +174,29 @@ int main(int argc, char **argv) {
                 }
                 if (strncmp(s, "import", 6) == 0 && (s[6] == ' ' || s[6] == '\t')) {
                     s += 6; while (*s == ' ' || *s == '\t') s++;
+                    char *path = NULL;
                     if (*s == '"') {
+                        /* quoted path: import "lib/math.nif" */
                         s++; const char *ps = s;
                         while (*s && *s != '"') s++;
                         size_t pl = s - ps; if (*s == '"') s++;
-                        char *path = malloc(pl + 1);
+                        path = malloc(pl + 1);
                         memcpy(path, ps, pl); path[pl] = 0;
+                    } else {
+                        /* bare name: import math → lib/math.nif */
+                        const char *is = s;
+                        while (*s && *s != ' ' && *s != '\t' && *s != '\n' && *s != '\r') s++;
+                        size_t il = s - is;
+                        path = malloc(il + 10);
+                        snprintf(path, il + 10, "lib/%.*s.nif", (int)il, is);
+                    }
+                    if (path) {
                         FILE *f = fopen(path, "rb");
                         if (f) { fseek(f,0,SEEK_END); long sz=ftell(f); fseek(f,0,SEEK_SET);
                             out = realloc(out, ol + sz + 2);
                             fread(out + ol, 1, sz, f); ol += sz;
                             out[ol++] = '\n'; fclose(f); }
+                        else { fprintf(stderr, "Warning: import not found: %s\n", path); }
                         free(path); continue;
                     }
                 }
