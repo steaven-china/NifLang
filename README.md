@@ -111,7 +111,21 @@ as /tmp/sp.asm -o /tmp/sp.o && gcc -o /tmp/sp /tmp/sp.o lib/nif_runtime.c
 
 ~4,000 lines of C, ~200 lines of Niflang, zero external dependencies (beyond gcc/as).
 
-## Why Niflang?
+## Why v0.24?
+
+Niflang was built in a single 29-hour coding session (2026-05-20 12:00 → 05-21 17:00).
+Each major breakthrough got a version bump:
+
+```
+v0.5   parser works              v0.15  stdlib 20 modules
+v0.7   clean codegen             v0.20  ELF standalone binaries
+v0.8   arrays + sort + for       v0.21  nifexec script runner
+v0.11  IR matches x64 speed      v0.23  self-hosting tokenizer
+v0.12  spawn/sync concurrency    v0.24  PUBLIC RELEASE 🚀
+```
+
+No monthly cycles. No roadmap meetings. Just continue x 100 times.
+Version numbers track breakthroughs, not calendar time.
 
 - **TypeScript feel, C speed** — familiar syntax, native performance
 - **No GC, no runtime** — compiles to bare metal or C
