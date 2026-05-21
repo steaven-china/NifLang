@@ -150,9 +150,9 @@ int main(int argc, char **argv) {
 
         if (!input) { print_usage(); return 1; }
         if (!output) {
-            /* Default output name: input.nif → input.c */
+            /* Default output name: input.nif → input.asm or .c */
             static char obuf[512];
-            snprintf(obuf, sizeof(obuf), "%s.c", input);
+            snprintf(obuf, sizeof(obuf), "%s.%s", input, (strcmp(target,"c")==0)?"c":"asm");
             char *dot = strrchr(obuf, '.');
             if (dot && strcmp(dot, ".nf.c") == 0) {
                 *dot = '\0';
@@ -233,9 +233,9 @@ int main(int argc, char **argv) {
             return 1;
         }
 
-        /* Codegen → C, ASM, or IR */
+        /* Codegen → C, ASM, IR, or ELF */
         NifCodegen cg;
-        if (strcmp(target, "x64") == 0) {
+        if (strcmp(target, "x64") == 0 || strcmp(target, "elf") == 0) {
             nif_codegen_x64_init(&cg, &arena, &intern, &errors);
         } else if (strcmp(target, "ir") == 0) {
             nif_codegen_ir_init(&cg, &arena, &intern, &errors);
@@ -254,7 +254,7 @@ int main(int argc, char **argv) {
 
         if (strcmp(target, "ir") == 0) {
             nif_codegen_ir_emit(&cg, mod, outf);
-        } else if (strcmp(target, "x64") == 0) {
+        } else if (strcmp(target, "x64") == 0 || strcmp(target, "elf") == 0) {
             nif_codegen_x64_emit(&cg, mod, outf);
         } else {
             nif_codegen_c_emit(&cg, mod, outf);
@@ -265,7 +265,15 @@ int main(int argc, char **argv) {
 
         if (strcmp(cmd, "run") == 0) {
             char cmdline[1024];
-            if (strcmp(target, "x64") == 0 || strcmp(target, "ir") == 0) {
+            if (strcmp(target, "elf") == 0) {
+                /* Write _start stub, assemble, link */
+                FILE *stub = fopen("/tmp/nif_stub.asm", "w");
+                fprintf(stub, ".intel_syntax noprefix\n.global _start\n_start:\n    call main\n    mov rdi, rax\n    mov rax, 60\n    syscall\n");
+                fclose(stub);
+                snprintf(cmdline, sizeof(cmdline),
+                    "cat /tmp/nif_stub.asm %s > %s.tmp && as %s.tmp -o %s.o && ld -o %s.bin %s.o 2>&1",
+                    output, output, output, output, output, output);
+            } else if (strcmp(target, "x64") == 0 || strcmp(target, "ir") == 0) {
                 snprintf(cmdline, sizeof(cmdline),
                     "as %s -o %s.o && gcc -o %s.bin %s.o -no-pie -lm 2>&1",
                     output, output, output, output);
@@ -275,7 +283,7 @@ int main(int argc, char **argv) {
             printf("Link..."); fflush(stdout);
             int ret = system(cmdline);
             if (ret == 0) {
-                snprintf(cmdline, sizeof(cmdline), "./%s.bin", output);
+                snprintf(cmdline, sizeof(cmdline), "%s.bin", output);
                 ret = system(cmdline);
             }
             return ret;
