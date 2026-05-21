@@ -191,6 +191,8 @@ static const char *stmt_kind_name(NifStmtKind k) {
     case STMT_IF:       return "if";
     case STMT_WHILE:    return "while";
     case STMT_FOR:      return "for";
+    case STMT_SPAWN:    return "spawn";
+    case STMT_SYNC:     return "sync";
     case STMT_LOOP:     return "loop";
     case STMT_BREAK:    return "break";
     case STMT_CONTINUE: return "continue";
@@ -229,6 +231,11 @@ void nif_stmt_to_json(NifStmt *s, FILE *fp) {
         break;
     case STMT_LOOP:
         fputs(",\"body\":", fp); nif_stmt_to_json(s->loop_stmt.body, fp);
+        break;
+    case STMT_SPAWN:
+        fputs(",\"body\":", fp); nif_stmt_to_json(s->spawn_stmt.body, fp);
+        break;
+    case STMT_SYNC:
         break;
     case STMT_BREAK: case STMT_CONTINUE:
         break; // no extra fields

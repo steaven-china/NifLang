@@ -662,15 +662,18 @@ static NifStmt *parse_stmt(NifParser *p) {
     /* spawn { body } — launch thread */
     if (match(p, TOK_SPAWN)) {
         NifStmt *body = parse_block(p);
-        NifStmt **stmts = nif_arena_alloc(p->arena, sizeof(NifStmt*));
-        stmts[0] = body;
-        return nif_stmt_block(p->arena, loc, stmts, 1);
+        NifStmt *s = nif_arena_alloc(p->arena, sizeof(NifStmt));
+        s->kind = STMT_SPAWN; s->loc = loc;
+        s->spawn_stmt.body = body;
+        return s;
     }
 
     /* sync — wait for all spawns */
     if (match(p, TOK_SYNC)) {
         match(p, TOK_SEMI);
-        return nif_stmt_expr(p->arena, loc, NULL);
+        NifStmt *s = nif_arena_alloc(p->arena, sizeof(NifStmt));
+        s->kind = STMT_SYNC; s->loc = loc;
+        return s;
     }
 
     /* break / continue */

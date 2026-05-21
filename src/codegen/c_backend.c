@@ -486,6 +486,16 @@ static void emit_stmt(NifStmt *s, FILE *out, NifCodegen *cg) {
         break;
     }
 
+    case STMT_SPAWN:
+        fputs("if (fork() == 0) { ", out);
+        emit_stmt(s->spawn_stmt.body, out, cg);
+        fputs(" _exit(0); }", out);
+        break;
+
+    case STMT_SYNC:
+        fputs("while (wait(NULL) > 0);", out);
+        break;
+
     case STMT_BREAK:
         fputs("break;", out);
         break;
@@ -728,6 +738,8 @@ void nif_codegen_c_emit(NifCodegen *cg, NifModule *m, FILE *out) {
     fputs("#include <stdio.h>\n", out);
     fputs("#include <stdlib.h>\n", out);
     fputs("#include <string.h>\n", out);
+    fputs("#include <unistd.h>\n", out);
+    fputs("#include <sys/wait.h>\n", out);
     fputs("#include <math.h>\n", out);
     fputs("\n", out);
 
