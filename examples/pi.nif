@@ -1,6 +1,7 @@
 extern printf(fmt: string, ...): i32
 
 fn main(): i32 {
+    printf("\n")
     n := 100000000
     sum := 0.0
     sign := 1.0

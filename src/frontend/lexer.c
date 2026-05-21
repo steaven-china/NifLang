@@ -36,6 +36,8 @@ static Keyword keywords[] = {
     {"return",   TOK_RETURN},
     {"self",     TOK_SELF},
     {"string",   TOK_IDENT},   /* 'string' is a type keyword, handled in parser */
+    {"spawn",    TOK_SPAWN},
+    {"sync",     TOK_SYNC},
     {"struct",   TOK_STRUCT},
     {"super",    TOK_SUPER},
     {"true",     TOK_TRUE},
@@ -69,6 +71,8 @@ static const char *spellings[] = {
     [TOK_IMPORT]       = "import",
     [TOK_LET]          = "let",
     [TOK_LOOP]         = "loop",
+    [TOK_SPAWN]        = "spawn",
+    [TOK_SYNC]         = "sync",
     [TOK_MACRO]        = "macro",
     [TOK_MODULE]       = "module",
     [TOK_MUT]          = "mut",

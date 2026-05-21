@@ -659,6 +659,20 @@ static NifStmt *parse_stmt(NifParser *p) {
         return nif_stmt_loop(p->arena, loc, body);
     }
 
+    /* spawn { body } — launch thread */
+    if (match(p, TOK_SPAWN)) {
+        NifStmt *body = parse_block(p);
+        NifStmt **stmts = nif_arena_alloc(p->arena, sizeof(NifStmt*));
+        stmts[0] = body;
+        return nif_stmt_block(p->arena, loc, stmts, 1);
+    }
+
+    /* sync — wait for all spawns */
+    if (match(p, TOK_SYNC)) {
+        match(p, TOK_SEMI);
+        return nif_stmt_expr(p->arena, loc, NULL);
+    }
+
     /* break / continue */
     if (match(p, TOK_BREAK)) {
         match(p, TOK_SEMI);
