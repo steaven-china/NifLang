@@ -28,10 +28,10 @@ static char *read_file(const char *path) {
 static void print_usage(void) {
     printf("Niflang — Speed-first, FOP/POP, machine-friendly language\n\n");
     printf("Usage:\n");
-    printf("  niflang compile <file.nf> [-o <out>] [--cc tcc|gcc]\n");
-    printf("  niflang ast     <file.nf> [--json]         Dump AST\n");
-    printf("  niflang tokens  <file.nf>                  Dump tokens\n");
-    printf("  niflang run     <file.nf> [--cc tcc|gcc]   Compile and run\n\n");
+    printf("  niflang compile <file.nif> [-o <out>] [--cc tcc|gcc]\n");
+    printf("  niflang ast     <file.nif> [--json]         Dump AST\n");
+    printf("  niflang tokens  <file.nif>                  Dump tokens\n");
+    printf("  niflang run     <file.nif> [--cc tcc|gcc]   Compile and run\n\n");
 }
 
 int main(int argc, char **argv) {
@@ -150,7 +150,7 @@ int main(int argc, char **argv) {
 
         if (!input) { print_usage(); return 1; }
         if (!output) {
-            /* Default output name: input.nf → input.c */
+            /* Default output name: input.nif → input.c */
             static char obuf[512];
             snprintf(obuf, sizeof(obuf), "%s.c", input);
             char *dot = strrchr(obuf, '.');

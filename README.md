@@ -10,9 +10,9 @@ fn main(): i32 { 42 }   →   0.64s π(100M)  ·  5 backends  ·  self-hosting
 
 ```bash
 make
-./niflang run examples/01_basic.nf              # C backend (gcc)
-./niflang run examples/01_basic.nf --cc tcc     # C backend (tcc)
-./niflang run examples/01_basic.nf --target x64 # x64 asm direct
+./niflang run examples/01_basic.nif              # C backend (gcc)
+./niflang run examples/01_basic.nif --cc tcc     # C backend (tcc)
+./niflang run examples/01_basic.nif --target x64 # x64 asm direct
 ```
 
 ## Language Syntax
@@ -110,7 +110,7 @@ printf("sqrt(2) = %f\n", sqrt(2.0))
 Niflang compiles a lexer written in Niflang that correctly tokenizes Niflang source:
 
 ```bash
-./niflang compile examples/self_lexer2.nf -o /tmp/sl.c
+./niflang compile examples/self_lexer2.nif -o /tmp/sl.c
 gcc -O2 -o /tmp/sl /tmp/sl.c lib/nif_runtime.c
 /tmp/sl
 # KW  extern
@@ -134,7 +134,7 @@ make test               # Run examples
 ## Architecture
 
 ```
-Source (.nf) → Lexer → Parser → AST → [C backend | x64 backend]
+Source (.nif) → Lexer → Parser → AST → [C backend | x64 backend]
                                           ↓              ↓
                                        C code      x86_64 GAS
                                           ↓              ↓

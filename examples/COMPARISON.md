@@ -4,7 +4,7 @@
  * ╚══════════════════════════════════════════════════════╝
  *
  * 编译运行:
- *   ./niflang compile examples/v5_demo.nf -o /tmp/v5.c
+ *   ./niflang compile examples/v5_demo.nif -o /tmp/v5.c
  *   gcc -O2 -o /tmp/v5 /tmp/v5.c -lm && /tmp/v5
  *
  *   gcc -O2 -o /tmp/hc examples/v5_hand_c.c -lm && /tmp/hc

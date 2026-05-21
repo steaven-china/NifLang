@@ -62,7 +62,7 @@ typedef struct {
     NifRuntime  runtime;      // Runtime mode
     NifFlags    flags;        // Compilation flags
     const char *target;       // "c", "llvm", "wasm", NULL=default(C)
-    const char *allocator;    // NULL=default, or path to .nf file
+    const char *allocator;    // NULL=default, or path to .nif file
     const char *panic_handler;// NULL=default
 } NifConfig;
 
