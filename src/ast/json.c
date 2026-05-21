@@ -332,13 +332,29 @@ void nif_decl_to_json(NifDecl *d, FILE *fp) {
         fputc(']', fp);
         break;
     case DECL_EXTERN:
-        fputs(",\"abi\":", fp); json_esc(fp, d->extern_block.abi);
-        fputs(",\"decls\":[", fp);
-        for (NifDecl *x = d->extern_block.decls; x; x = x->next) {
-            if (x != d->extern_block.decls) fputc(',', fp);
-            nif_decl_to_json(x, fp);
+        /* Single-line extern uses fn fields, block uses extern_block */
+        if (d->extern_block.decls) {
+            fputs(",\"abi\":", fp); json_esc(fp, d->extern_block.abi ? d->extern_block.abi : "C");
+            fputs(",\"decls\":[", fp);
+            for (NifDecl *x = d->extern_block.decls; x; x = x->next) {
+                if (x != d->extern_block.decls) fputc(',', fp);
+                nif_decl_to_json(x, fp);
+            }
+            fputc(']', fp);
+        } else {
+            /* Single-line: name, params, ret */
+            fputs(",\"name\":", fp); json_esc(fp, d->fn.name);
+            fputs(",\"params\":[", fp);
+            for (int i = 0; i < d->fn.param_count; i++) {
+                if (i > 0) fputc(',', fp);
+                fputc('{', fp);
+                fprintf(fp, "\"name\":\"%s\",", d->fn.params[i].name);
+                fputs("\"type\":", fp); json_type(d->fn.params[i].type, fp);
+                fputc('}', fp);
+            }
+            fputs("],", fp);
+            if (d->fn.ret_type) { fputs("\"ret\":", fp); json_type(d->fn.ret_type, fp); }
         }
-        fputc(']', fp);
         break;
     case DECL_VAR:
         fputs(",\"name\":", fp); json_esc(fp, d->global.name);
