@@ -35,6 +35,14 @@ static void print_usage(void) {
 }
 
 int main(int argc, char **argv) {
+    const char *prog = argv[0];
+    /* if invoked as nifexec with a file (not subcommand), auto-run */
+    if (argc >= 2 && strstr(prog, "nifexec") && strstr(argv[1], ".nif")) {
+        /* insert "run" before filename */
+        memmove(&argv[2], &argv[1], (argc - 1) * sizeof(char*));
+        argv[1] = "run";
+        argc++;
+    }
     if (argc < 2) {
         print_usage();
         return 1;
