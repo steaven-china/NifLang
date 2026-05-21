@@ -12,3 +12,6 @@ fn fs_read(path: string): string { nif_fs_read(path) }
 fn fs_write(path: string, data: string): i32 { nif_fs_write(path, data) }
 
 fn fs_exists(path: string): i32 { nif_fs_exists(path) }
+// Extended fs operations
+extern nif_dir_list(p: string): string
+fn fs_list(p: string): string { nif_dir_list(p) }

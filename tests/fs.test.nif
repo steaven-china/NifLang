@@ -1,0 +1,9 @@
+import std/fs
+import std/path
+extern printf(fmt: string, ...): i32
+fn main(): i32 {
+    printf("=== fs ===\n")
+    printf("files in /tmp: %s\n", fs_list("/tmp"))
+    printf("✅ fs smoke\n")
+    0
+}
