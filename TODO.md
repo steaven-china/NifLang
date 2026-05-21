@@ -1,4 +1,4 @@
-# TODO — Niflang v0.21 → v1.0
+# TODO — Niflang v0.21 → v0.22.0
 
 ## 自举  (语言独立)
 - [ ] parser: token→AST, Niflang 写 Niflang
@@ -18,6 +18,7 @@
 ## 语言
 - [ ] lambda: fn(x){ x+1 }
 - [ ] match: match x { 1=>.., _=>.. }
+- [ ] array:可变长度数组
 
 ## 性能
 - [ ] IR regalloc: linear scan → π 0.25s
