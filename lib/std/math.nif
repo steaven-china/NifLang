@@ -18,12 +18,15 @@ fn factorial(n: i32): i32 {
 
 fn is_prime(n: i32): i32 {
     if n < 2 { 0 }
-    i := 2
-    while i * i <= n {
-        if n - (n / i) * i == 0 { 0 }
-        i = i + 1
+    else {
+        found := 0
+        i := 2
+        while i * i <= n {
+            if n - (n / i) * i == 0 { found = 1 }
+            i = i + 1
+        }
+        if found == 1 { 0 } else { 1 }
     }
-    1
 }
 
 fn pow_i32(base: i32, exp: i32): i32 {
