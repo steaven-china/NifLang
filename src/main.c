@@ -164,6 +164,36 @@ int main(int argc, char **argv) {
         char *src = read_file(input);
         if (!src) return 1;
 
+        /* Preprocess: inline import "path" */
+        {
+            char *out = NULL; size_t ol = 0;
+            char *s = src;
+            while (*s) {
+                while (*s == ' ' || *s == '\t' || *s == '\n' || *s == '\r') {
+                    out = realloc(out, ol + 2); out[ol++] = *s++;
+                }
+                if (strncmp(s, "import", 6) == 0 && (s[6] == ' ' || s[6] == '\t')) {
+                    s += 6; while (*s == ' ' || *s == '\t') s++;
+                    if (*s == '"') {
+                        s++; const char *ps = s;
+                        while (*s && *s != '"') s++;
+                        size_t pl = s - ps; if (*s == '"') s++;
+                        char *path = malloc(pl + 1);
+                        memcpy(path, ps, pl); path[pl] = 0;
+                        FILE *f = fopen(path, "rb");
+                        if (f) { fseek(f,0,SEEK_END); long sz=ftell(f); fseek(f,0,SEEK_SET);
+                            out = realloc(out, ol + sz + 2);
+                            fread(out + ol, 1, sz, f); ol += sz;
+                            out[ol++] = '\n'; fclose(f); }
+                        free(path); continue;
+                    }
+                }
+                out = realloc(out, ol + 2); out[ol++] = *s++;
+            }
+            out = realloc(out, ol + 1); out[ol] = 0;
+            free(src); src = out;
+        }
+
         NifArena arena;
         nif_arena_init(&arena);
 
