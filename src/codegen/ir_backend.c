@@ -10,6 +10,16 @@
 
 static FILE *out;
 static void N(const char *fmt, ...) { va_list ap; va_start(ap, fmt); vfprintf(out, fmt, ap); va_end(ap); }
+static int  L(void) { static int lbl=100; return ++lbl; }
+
+/* function return type table */
+static struct { const char *name; bool ret_float; } *fn_table;
+static int fn_table_n;
+static bool fn_returns_float(const char *n) {
+    for (int i = 0; i < fn_table_n; i++)
+        if (!strcmp(fn_table[i].name, n)) return fn_table[i].ret_float;
+    return !strcmp(n,"sin")||!strcmp(n,"cos")||!strcmp(n,"sqrt");
+}
 
 /* ── string literals ────────────────────────────────── */
 static char **strs; static int nstr;
@@ -71,7 +81,6 @@ static int var_add(const char *n, bool is_fl) {
 
 /* ── loop stack ────────────────────────────────────── */
 static int loop_ls[32], loop_le[32], loop_sp;
-static int L(void) { static int lbl=100; return ++lbl; }
 
 /* forward */
 static void emit_expr(NifExpr *e);
@@ -93,6 +102,11 @@ static bool expr_is_float(NifExpr *e) {
     }
     case EXPR_UNARY: return expr_is_float(e->unary.operand);
     case EXPR_IDENT: return var_is_float(e->ident);
+    case EXPR_CALL: {
+        if (e->call.callee->kind == EXPR_IDENT)
+            return fn_returns_float(e->call.callee->ident);
+        return false;
+    }
     default: return false;
     }
 }
@@ -220,8 +234,7 @@ static void emit_expr(NifExpr *e) {
         else N("    xor rax, rax\n");
         
         N("    call %s\n", fn_mangle(nm));
-        /* capture float return if applicable */
-        if (nm && (!strcmp(nm,"sin")||!strcmp(nm,"cos")||!strcmp(nm,"sqrt")||!strcmp(nm,"PI")))
+        if (nm && fn_returns_float(nm))
             N("    movq rax, xmm0\n");
         N("    pop r15\n    pop r14\n    pop r13\n    pop r12\n");
         break;
@@ -374,8 +387,21 @@ void nif_codegen_ir_init(NifCodegen *cg, NifArena *a, NifIntern *in, NifErrorLis
 }
 void nif_codegen_ir_emit(NifCodegen *cg, NifModule *m, FILE *o) {
     out = o; (void)cg;
+    
+    /* Build function return type table */
+    fn_table_n = 0; free(fn_table); fn_table = NULL;
+    for (NifDecl *d = m->decls; d; d = d->next) {
+        if (d->kind == DECL_FN && d->fn.ret_type) {
+            fn_table = realloc(fn_table, (fn_table_n + 1) * sizeof(*fn_table));
+            fn_table[fn_table_n].name = d->fn.name;
+            fn_table[fn_table_n].ret_float = d->fn.ret_type->kind == TYPE_F64;
+            fn_table_n++;
+        }
+    }
+    
     N("# Niflang → IR → x64\n.intel_syntax noprefix\n.section .text\n\n");
     for (NifDecl *d = m->decls; d; d = d->next)
         if (d->kind == DECL_FN) emit_fn(d);
     str_emit();
+    free(fn_table); fn_table = NULL; fn_table_n = 0;
 }
