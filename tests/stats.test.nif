@@ -1,27 +1,14 @@
-// Stats test — inline computation, no library function params
+// Stats test — using *f64 pointer params!
+import std/stats
 extern printf(fmt: string, ...): i32
-extern sqrt(x: f64): f64
 
 fn main(): i32 {
-    printf("=== stats inline ===\n")
-    
-    // mean
+    printf("=== stats with *f64 ===\n")
     a := [1.0, 2.0, 3.0, 4.0, 5.0]
-    sum: f64 = 0.0; i := 0
-    while i < 5 { sum = sum + a[i]; i = i + 1 }
-    mean: f64 = sum / 5.0
-    printf("  mean = %.2f\n", mean)
-
-    // variance  
-    s2: f64 = 0.0; i = 0
-    while i < 5 { d: f64 = a[i] - mean; s2 = s2 + d*d; i = i + 1 }
-    vari: f64 = s2 / 4.0
-    printf("  var  = %.2f\n", vari)
-
-    // stddev
-    sd: f64 = sqrt(vari)
-    printf("  std  = %.2f\n", sd)
-    
-    printf("  ✅ stats inline\n")
+    m := stats_mean(a, 5)
+    v := stats_variance(a, 5)
+    s := stats_stddev(a, 5)
+    printf("  mean=%.2f var=%.2f std=%.2f\n", m, v, s)
+    printf("  ✅ stats\n")
     0
 }
