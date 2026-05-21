@@ -4,6 +4,57 @@
 
 > **勘误**: "Agent Friendly" 这名字大概是凌晨三点神志不清的时候起的，现已改名为 **"Readable"（可读性友好）**。虽然 AI 智能体确实能读我们的 AST JSON，但首先它得是人类能读懂的语言。抱歉，Agent。
 
+## 2026-05-21 (late) — v0.23: Self-hosting tokenizer + nifexec + ELF
+
+### Self-hosting tokenizer 🔥
+- **Niflang-written tokenizer compiles and runs**: `examples/self_parser.nif` scans .nif files
+- Confirmed: `&&` short-circuits in Niflang (critical for safe tokenization)
+- Limitation: no pointer arithmetic → keyword detection needs `nif_substr`
+
+### nifexec — script runner
+- `./nifexec foo.nif` auto-runs (like `python foo.py`)
+- Auto-detects when invoked as `nifexec` and enters `run` mode
+- Shebang support: `#!/usr/bin/env nifexec`
+
+### ELF target
+- `--target elf` produces standalone Linux binaries (via as + gcc)
+- printf/libc fully working: `Hello from Niflang ELF!`
+- pi 100M = 3.1415926436 correct on ELF
+
+### nifmt — code formatter
+- Token-based formatter in 60 lines of C
+- Proper indentation, handles comments and braces
+
+### Mach-O generator
+- `src/elf/macho_gen.c`: minimal Mach-O x86_64 writer
+- Untested on real macOS, ready for cross-compilation
+
+### Standard library expansion
+- 20 modules: +http, +time, +fmt, +trig, +random, +stats, +set, +sort
+- 13 test suites, ~70 assertions, ALL GREEN on IR backend
+- New runtime functions: strcat, strfind, substr, dir_list, getenv, getcwd, atoi, atof, time_ms, rand, srand, path_is_dir, path_exists, file_size
+
+### Language features
+- `*T` pointer type syntax: `fn sum(arr: *i32, n: i32): i32`
+- `spawn`/`sync` keywords (fork-based concurrency) on C backend
+- `for i in N` syntax on all backends (C, x64, IR)
+- `import std/math` bare-name import (looks up `lib/std/math.nif`)
+
+### IR backend optimizations
+- xmm12-15 rotating save stack (no push/pop for float)
+- Simple int path (no push/pop for IDENT/INT operands)
+- pi 100M: 0.39s (matches x64 backend!)
+- Function return type table for float detection
+
+### Bug fixes
+- is_prime(4) returned true (fixed by test-driven debugging)
+- C backend: missing `for` loop support (fixed)
+- AST JSON crash on `extern` declarations (union field overlap)
+- Float params received from GP instead of XMM registers
+- Stack frame increased from 256→1024 bytes
+
+> **版本号吐槽**: 之前的 v1/v2/v3/v4/v5 这种「版本大跃进」式命名法，现在回头看也像是神志不清的产物。现已改为正经的三段式语义化版本（v0.22.2），**其实只花了一个礼拜（甚至三天）**，但版本号看起来已经像是个十年老项目了。这就是"fake it till you make it"吧。
+
 ## 2026-05-20 — The Day We Shipped v5
 
 ### Language Design (from conversation)
