@@ -1,0 +1,5 @@
+// std/time — time functions
+extern nif_time_ms(): i32
+
+fn time_ms(): i32 { nif_time_ms() }
+fn time_sec(): i32 { nif_time_ms() / 1000 }

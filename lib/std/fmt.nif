@@ -1,0 +1,7 @@
+// std/fmt — formatted output (wraps printf)
+
+extern printf(fmt: string, ...): i32
+
+fn println(s: string): void { printf("%s\n", s) }
+fn print_i32(n: i32): void { printf("%d", n) }
+fn print_f64(x: f64): void { printf("%.6f", x) }

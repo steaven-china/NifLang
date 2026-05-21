@@ -1,0 +1,8 @@
+import std/time
+extern printf(fmt: string, ...): i32
+fn main(): i32 {
+    t := time_ms()
+    printf("time_ms: %d\n", t)
+    printf("✅ time smoke\n")
+    0
+}

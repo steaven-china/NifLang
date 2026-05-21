@@ -1,0 +1,9 @@
+import std/random
+extern printf(fmt: string, ...): i32
+fn main(): i32 {
+    printf("=== random ===\n")
+    printf("  rand: %d\n", rand_int())
+    printf("  rand: %d\n", rand_int())
+    printf("  ✅ random smoke\n")
+    0
+}
