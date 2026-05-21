@@ -1,0 +1,8 @@
+// Niflang Standard Library — os.nif
+// OS-level functions (exit, env, args)
+//
+// Requires: extern functions from nif_runtime.c
+
+extern nif_exit(code: i32): void
+
+fn exit(code: i32): void { nif_exit(code) }

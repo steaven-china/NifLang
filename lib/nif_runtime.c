@@ -38,3 +38,22 @@ void nif_print_substr(const char *s, int64_t start, int64_t len) {
 void nif_print_str(const char *s) { printf("%s", s); }
 void nif_print_int(int64_t n) { printf("%ld", n); }
 void nif_print_float(double x) { printf("%f", x); }
+
+/* fs */
+char *nif_fs_read(const char *path) { return nif_read_file(path); }
+int64_t nif_fs_write(const char *path, const char *data) {
+    FILE *f = fopen(path, "w");
+    if (!f) return -1;
+    size_t len = strlen(data);
+    size_t written = fwrite(data, 1, len, f);
+    fclose(f);
+    return (int64_t)written;
+}
+int64_t nif_fs_exists(const char *path) {
+    FILE *f = fopen(path, "rb");
+    if (f) { fclose(f); return 1; }
+    return 0;
+}
+
+/* os */
+void nif_exit(int64_t code) { exit((int)code); }
