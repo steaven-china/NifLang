@@ -1,0 +1,14 @@
+// Path + Env smoke tests
+import std/path
+import std/env
+extern printf(fmt: string, ...): i32
+
+fn main(): i32 {
+    printf("=== path/env ===\n")
+    printf("  cwd: %s\n", cwd())
+    printf("  exists(README.md): %d\n", exists("README.md"))
+    printf("  is_dir(lib): %d\n", is_dir("lib"))
+    printf("  is_dir(README.md): %d\n", is_dir("README.md"))
+    printf("  ✅ path/env smoke\n")
+    0
+}
