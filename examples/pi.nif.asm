@@ -11,11 +11,6 @@ main:
     push r14
     push r15
     sub rsp, 1024
-    lea rax, [rip + .str1]
-    push rax
-    pop rdi
-    mov eax, 0
-    call printf
     mov rax, 100000000
     mov [rbp-40], rax
     mov r12, rax
@@ -61,16 +56,11 @@ main:
     movq rax, xmm0
     mov [rbp-48], rax
     movq xmm8, rax
-    mov rax, 0x3ff0000000000000
+    movq rax, xmm9
     movq xmm0, rax
     mov rax, 0x8000000000000000
     movq xmm1, rax
     xorpd xmm0, xmm1
-    movq rax, xmm0
-    movq xmm12, rax
-    movq rax, xmm9
-    movq xmm0, rax
-    mulsd xmm0, xmm12
     movq rax, xmm0
     mov [rbp-56], rax
     movq xmm9, rax
@@ -94,7 +84,7 @@ main:
     mulsd xmm0, xmm12
     movq rax, xmm0
     push rax
-    lea rax, [rip + .str2]
+    lea rax, [rip + .str1]
     push rax
     pop rdi
     pop rax
@@ -111,6 +101,5 @@ main:
     leave
     ret
 .section .rodata
-.str1: .asciz "\n"
-.str2: .asciz "pi = %.10f (%d terms)\n"
+.str1: .asciz "pi = %.10f (%d terms)\n"
 .section .text
