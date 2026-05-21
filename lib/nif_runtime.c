@@ -1,6 +1,3 @@
-#include <unistd.h>
-#include <sys/stat.h>
-#include <dirent.h>
 #include <time.h>
 /* nif_runtime v2 — for self-hosting lexer */
 #include <stdint.h>
@@ -86,83 +83,21 @@ void nif_sleep_ms(int64_t ms) {
     nanosleep(&ts, NULL);
 }
 
-int64_t nif_rand(void) { return (int64_t)rand(); }
-void nif_srand(int64_t seed) { srand((unsigned)seed); }
-
-/* ── String ──────────────────────────────────────── */
-char *nif_strcat(const char *a, const char *b) {
-    size_t la = strlen(a), lb = strlen(b);
-    char *r = malloc(la + lb + 1);
-    memcpy(r, a, la); memcpy(r + la, b, lb + 1);
-    return r;
-}
-int64_t nif_str_find(const char *s, const char *sub) {
-    const char *p = strstr(s, sub);
-    return p ? (int64_t)(p - s) : -1;
-}
-char *nif_substr(const char *s, int64_t start, int64_t len) {
-    size_t sl = strlen(s);
-    if (start < 0 || start >= (int64_t)sl) { char *e=malloc(1); e[0]=0; return e; }
-    if (len < 0 || start + len > (int64_t)sl) len = sl - start;
-    char *r = malloc(len + 1);
-    memcpy(r, s + start, len); r[len] = 0;
-    return r;
-}
-
-/* ── Path ────────────────────────────────────────── */
-int64_t nif_path_is_dir(const char *p) {
-    struct stat st;
-    return (stat(p, &st) == 0 && S_ISDIR(st.st_mode)) ? 1 : 0;
-}
-int64_t nif_path_exists(const char *p) {
-    struct stat st;
-    return stat(p, &st) == 0 ? 1 : 0;
-}
-int64_t nif_file_size(const char *p) {
-    struct stat st;
-    return stat(p, &st) == 0 ? (int64_t)st.st_size : -1;
-}
-
-/* ── Directory ────────────────────────────────────── */
+#include <sys/stat.h>
 #include <dirent.h>
-char *nif_dir_list(const char *p) {
-    DIR *d = opendir(p);
-    if (!d) { char *e=malloc(1); e[0]=0; return e; }
-    size_t rl = 0; char *r = NULL;
-    struct dirent *de;
-    while ((de = readdir(d))) {
-        if (!strcmp(de->d_name,".")||!strcmp(de->d_name,"..")) continue;
-        size_t nl = strlen(de->d_name);
-        r = realloc(r, rl + nl + 2);
-        memcpy(r + rl, de->d_name, nl); rl += nl;
-        r[rl++] = '\n';
-    }
-    closedir(d);
-    if (r) r[rl] = 0; else { r = malloc(1); r[0] = 0; }
-    return r;
-}
+#include <unistd.h>
 
-/* ── Env ──────────────────────────────────────────── */
-char *nif_getenv(const char *k) {
-    char *v = getenv(k);
-    if (!v) { char *e=malloc(1); e[0]=0; return e; }
-    size_t l = strlen(v); char *r = malloc(l+1);
-    memcpy(r, v, l+1); return r;
-}
-char *nif_getcwd(void) {
-    char buf[4096];
-    if (!getcwd(buf, sizeof(buf))) { char *e=malloc(1); e[0]=0; return e; }
-    size_t l = strlen(buf); char *r = malloc(l+1);
-    memcpy(r, buf, l+1); return r;
-}
-
-/* ── Number parsing ───────────────────────────────── */
+char *nif_strcat(const char *a, const char *b) { size_t la=strlen(a),lb=strlen(b); char *r=malloc(la+lb+1); memcpy(r,a,la); memcpy(r+la,b,lb+1); return r; }
+int64_t nif_str_find(const char *s, const char *sub) { const char *p=strstr(s,sub); return p?(int64_t)(p-s):-1; }
+char *nif_substr(const char *s, int64_t start, int64_t len) { size_t sl=strlen(s); if(start<0||start>=(int64_t)sl){char*e=malloc(1);e[0]=0;return e;} if(len<0||start+len>(int64_t)sl)len=sl-start; char*r=malloc(len+1); memcpy(r,s+start,len); r[len]=0; return r; }
+int64_t nif_path_is_dir(const char *p) { struct stat st; return (stat(p,&st)==0&&S_ISDIR(st.st_mode))?1:0; }
+int64_t nif_path_exists(const char *p) { struct stat st; return stat(p,&st)==0?1:0; }
+int64_t nif_file_size(const char *p) { struct stat st; return stat(p,&st)==0?(int64_t)st.st_size:-1; }
+char *nif_dir_list(const char *p) { DIR *d=opendir(p); if(!d){char*e=malloc(1);e[0]=0;return e;} size_t rl=0; char *r=NULL; struct dirent *de; while((de=readdir(d))){if(!strcmp(de->d_name,".")||!strcmp(de->d_name,".."))continue; size_t nl=strlen(de->d_name); r=realloc(r,rl+nl+2); memcpy(r+rl,de->d_name,nl); rl+=nl; r[rl++]='\n';} closedir(d); if(r)r[rl]=0; else{r=malloc(1);r[0]=0;} return r; }
+char *nif_getenv(const char *k) { char *v=getenv(k); if(!v){char*e=malloc(1);e[0]=0;return e;} size_t l=strlen(v); char*r=malloc(l+1); memcpy(r,v,l+1); return r; }
+char *nif_getcwd(void) { char buf[4096]; if(!getcwd(buf,sizeof(buf))){char*e=malloc(1);e[0]=0;return e;} size_t l=strlen(buf); char*r=malloc(l+1); memcpy(r,buf,l+1); return r; }
 int64_t nif_atoi(const char *s) { return (int64_t)atol(s); }
 double  nif_atof(const char *s) { return atof(s); }
-
-/* ── Time ─────────────────────────────────────────── */
-int64_t nif_time_ms(void) {
-    struct timespec ts;
-    clock_gettime(CLOCK_REALTIME, &ts);
-    return ts.tv_sec * 1000 + ts.tv_nsec / 1000000;
-}
+int64_t nif_time_ms(void) { struct timespec ts; clock_gettime(CLOCK_REALTIME,&ts); return ts.tv_sec*1000+ts.tv_nsec/1000000; }
+int64_t nif_rand(void) { return (int64_t)rand(); }
+void nif_srand(int64_t seed) { srand((unsigned)seed); }
