@@ -172,6 +172,12 @@ int main(int argc, char **argv) {
         char *src = read_file(input);
         if (!src) return 1;
 
+        /* Handle shebang: skip #!... line */
+        if (src[0] == '#' && src[1] == '!') {
+            char *nl = strchr(src, '\n');
+            if (nl) memmove(src, nl + 1, strlen(nl));
+        }
+
         /* Preprocess: inline import "path" */
         {
             char *out = NULL; size_t ol = 0;
