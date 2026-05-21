@@ -82,3 +82,6 @@ void nif_sleep_ms(int64_t ms) {
     struct timespec ts = { ms / 1000, (ms % 1000) * 1000000 };
     nanosleep(&ts, NULL);
 }
+
+int64_t nif_rand(void) { return (int64_t)rand(); }
+void nif_srand(int64_t seed) { srand((unsigned)seed); }

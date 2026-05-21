@@ -1,0 +1,8 @@
+// Niflang Standard Library — random.nif
+
+extern nif_rand(): i32
+extern nif_srand(seed: i32): void
+
+fn rand_int(): i32 { nif_rand() }
+fn rand_seed(seed: i32): void { nif_srand(seed) }
+fn rand_range(lo: i32, hi: i32): i32 { lo + nif_rand() - (nif_rand() / (hi - lo + 1)) * (hi - lo + 1) }
