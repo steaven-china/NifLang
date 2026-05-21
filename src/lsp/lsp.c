@@ -1,3 +1,6 @@
+#include <string.h>
+#include <stdlib.h>
+static char* _strdup(const char *s) { size_t l=strlen(s)+1; char *c=malloc(l); memcpy(c,s,l); return c; }
 /* niflang-lsp — minimal Language Server
  * JSON-RPC over stdin/stdout. Reports parse errors as diagnostics.
  * Usage: niflang-lsp
@@ -53,7 +56,7 @@ static void diag_add(int line, int col, const char *msg) {
     diags[ndiag].col = col;
     diags[ndiag].end_line = line;
     diags[ndiag].end_col = col + 1;
-    diags[ndiag].msg = strdup(msg);
+    diags[ndiag].msg = _strdup(msg);
     ndiag++;
 }
 
