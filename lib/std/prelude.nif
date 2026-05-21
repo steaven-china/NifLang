@@ -1,0 +1,10 @@
+// Niflang standard library — prelude.nif
+// Auto-imported basics: min, max, abs, etc.
+
+fn abs_i32(x: i32): i32 { if x < 0 { x * (-1) } else { x } }
+fn min_i32(a: i32, b: i32): i32 { if a < b { a } else { b } }
+fn max_i32(a: i32, b: i32): i32 { if a > b { a } else { b } }
+
+fn abs_f64(x: f64): f64 { if x < 0.0 { -x } else { x } }
+fn min_f64(a: f64, b: f64): f64 { if a < b { a } else { b } }
+fn max_f64(a: f64, b: f64): f64 { if a > b { a } else { b } }
