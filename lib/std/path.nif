@@ -1,0 +1,11 @@
+// std/path.nif — file path operations
+
+extern nif_path_is_dir(p: string): i32
+extern nif_path_exists(p: string): i32
+extern nif_file_size(p: string): i32
+extern nif_dir_list(p: string): string
+
+fn is_dir(p: string): i32 { nif_path_is_dir(p) }
+fn exists(p: string): i32 { nif_path_exists(p) }
+fn file_size(p: string): i32 { nif_file_size(p) }
+fn list_dir(p: string): string { nif_dir_list(p) }

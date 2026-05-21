@@ -1,38 +1,23 @@
-// Niflang standard library — string.nif
+// std/string.nif v2 — with concat, find, substr
 
-/* All string operations use extern runtime functions */
 extern nif_str_len(s: string): i32
 extern nif_str_at(s: string, i: i32): i32
 extern nif_str_cmp(a: string, b: string): i32
+extern nif_strcat(a: string, b: string): string
+extern nif_str_find(s: string, sub: string): i32
+extern nif_substr(s: string, start: i32, len: i32): string
 extern nif_putchar(c: i32): void
 
 fn strlen(s: string): i32 { nif_str_len(s) }
-
 fn strchar(s: string, i: i32): i32 { nif_str_at(s, i) }
-
 fn strcmp(a: string, b: string): i32 { nif_str_cmp(a, b) }
+fn streq(a: string, b: string): i32 { if strcmp(a,b)==0{1}else{0} }
+fn strcat(a: string, b: string): string { nif_strcat(a,b) }
+fn strfind(s: string, sub: string): i32 { nif_str_find(s,sub) }
+fn substr(s: string, start: i32, len: i32): string { nif_substr(s,start,len) }
 
-fn streq(a: string, b: string): i32 {
-    if strcmp(a, b) == 0 { 1 } else { 0 }
-}
+fn is_alpha(c: i32): i32 { if c>=97{if c<=122{1}else{0}}else if c>=65{if c<=90{1}else{0}}else if c==95{1}else{0} }
+fn is_digit(c: i32): i32 { if c>=48{if c<=57{1}else{0}}else{0} }
+fn is_space(c: i32): i32 { if c==32{1}else if c==9{1}else if c==10{1}else if c==13{1}else{0} }
 
-fn is_alpha(c: i32): i32 {
-    if c >= 97 { if c <= 122 { 1 } else { 0 } }
-    else if c >= 65 { if c <= 90 { 1 } else { 0 } }
-    else if c == 95 { 1 }
-    else { 0 }
-}
-
-fn is_digit(c: i32): i32 {
-    if c >= 48 { if c <= 57 { 1 } else { 0 } }
-    else { 0 }
-}
-
-fn is_space(c: i32): i32 {
-    if c == 32 { 1 } else if c == 9 { 1 } else if c == 10 { 1 } else if c == 13 { 1 } else { 0 }
-}
-
-fn print_str(s: string): void {
-    i := 0; len := strlen(s)
-    while i < len { nif_putchar(strchar(s, i)); i = i + 1 }
-}
+fn print_str(s: string): void { i:=0; len:=strlen(s); while i<len{nif_putchar(strchar(s,i));i=i+1} }

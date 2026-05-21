@@ -208,7 +208,7 @@ static void emit_expr(NifExpr *e) {
         const char *ar[] = {"rdi","rsi","rdx","rcx","r8","r9"}; int gi = 0;
         int xi = 0;
         for (int i = 0; i < na && gi < 6; i++) {
-            if (is_printf && i > 0 && expr_is_float(e->call.args[i])) {
+            if (expr_is_float(e->call.args[i])) {
                 N("    pop rax\n    movq xmm%d, rax\n", xi++);
             } else {
                 N("    pop %s\n", ar[gi++]);
@@ -220,6 +220,9 @@ static void emit_expr(NifExpr *e) {
         else N("    xor rax, rax\n");
         
         N("    call %s\n", fn_mangle(nm));
+        /* capture float return if applicable */
+        if (nm && (!strcmp(nm,"sin")||!strcmp(nm,"cos")||!strcmp(nm,"sqrt")||!strcmp(nm,"PI")))
+            N("    movq rax, xmm0\n");
         N("    pop r15\n    pop r14\n    pop r13\n    pop r12\n");
         break;
     }
@@ -347,12 +350,19 @@ static void emit_fn(NifDecl *d) {
     const char *label = !strcmp(nm, "main") ? "main" : fn_mangle(nm);
     N(".global %s\n%s:\n    push rbp\n    mov rbp, rsp\n    sub rsp, 256\n", label, label);
     const char *pr[] = {"rdi","rsi","rdx","rcx","r8","r9"};
+    int gi = 0, xi = 0;
     for (int i = 0; i < d->fn.param_count; i++) {
-        int r = var_add(d->fn.params[i].name, false);
-        if (r >= 0 && i < 6) N("    mov %s, %s\n", gp[r], pr[i]);
+        bool is_fl = d->fn.params[i].type && d->fn.params[i].type->kind == TYPE_F64;
+        int r = var_add(d->fn.params[i].name, is_fl);
+        if (r >= 0) {
+            if (is_fl && xi < 8) N("    movq xmm%d, xmm%d\n", r, xi++);
+            else if (!is_fl && gi < 6) N("    mov %s, %s\n", gp[r], pr[gi++]);
+        }
     }
     emit_stmt(d->fn.body);
-    /* ensure return if body doesn't have one */
+    /* if function returns float, move result to xmm0 */
+    if (d->fn.ret_type && d->fn.ret_type->kind == TYPE_F64)
+        N("    movq xmm0, rax\n");
     N("    leave\n    ret\n");
 }
 

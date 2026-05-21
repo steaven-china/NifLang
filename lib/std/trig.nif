@@ -1,0 +1,22 @@
+// Niflang Standard Library — trig.nif
+
+extern sin(x: f64): f64
+extern cos(x: f64): f64
+extern sqrt(x: f64): f64
+
+fn tan(x: f64): f64 { sin(x) / cos(x) }
+
+fn asin(x: f64): f64 {
+    // Newton's method approximation
+    result: f64 = x
+    i := 0
+    while i < 10 {
+        result = result - (sin(result) - x) / cos(result)
+        i = i + 1
+    }
+    result
+}
+
+fn PI(): f64 { 3.141592653589793 }
+fn deg2rad(d: f64): f64 { d * PI() / 180.0 }
+fn rad2deg(r: f64): f64 { r * 180.0 / PI() }

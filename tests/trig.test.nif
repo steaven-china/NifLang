@@ -1,0 +1,14 @@
+import std/trig
+extern printf(fmt: string, ...): i32
+
+fn main(): i32 {
+    printf("=== trig ===\n")
+    printf("  PI = %.10f\n", PI())
+    printf("  sin(0) = %.6f\n", sin(0.0))
+    printf("  sin(PI/2) = %.6f\n", sin(PI()/2.0))
+    printf("  cos(0) = %.6f\n", cos(0.0))
+    printf("  tan(PI/4) ≈ %.6f\n", tan(PI()/4.0))
+    printf("  deg2rad(180) = %.6f\n", deg2rad(180.0))
+    printf("  ✅ trig smoke test\n")
+    0
+}
