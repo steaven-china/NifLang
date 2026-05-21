@@ -136,7 +136,7 @@ Version numbers track breakthroughs, not calendar time.
 ## Building from source
 
 ```bash
-git clone https://github.com/xxx/niflang.git
+git clone https://github.com/steaven-china/niflang.git
 cd niflang
 make
 ./niflang run examples/01_basic.nif
@@ -145,3 +145,9 @@ make
 ## License
 
 MIT
+
+### LLM USE WARNING
+
+This project uses some LLM magic to do the coding.
+
+So yeah, feel free to think of it as a little experiment: **just how far can an LLM agent run away in coding?**
