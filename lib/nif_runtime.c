@@ -37,3 +37,4 @@ void nif_print_substr(const char *s, int64_t start, int64_t len) {
 }
 void nif_print_str(const char *s) { printf("%s", s); }
 void nif_print_int(int64_t n) { printf("%ld", n); }
+void nif_print_float(double x) { printf("%f", x); }

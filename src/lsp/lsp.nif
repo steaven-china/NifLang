@@ -1,0 +1,61 @@
+// niflang-lsp.nif — Language Server written IN Niflang!
+// Talks JSON-RPC over stdin/stdout, shells to niflang for parsing.
+//
+// Build: ./niflang compile src/lsp/lsp.nif -o /tmp/lsp.c
+//        gcc -O2 -o niflang-lsp /tmp/lsp.c lib/nif_runtime.c
+
+extern nif_read_file(path: string): string
+extern nif_str_len(s: string): i32
+extern nif_str_at(s: string, i: i32): i32
+extern nif_str_cmp(a: string, b: string): i32
+extern nif_putchar(c: i32): void
+extern nif_print_str(s: string): void
+extern nif_print_int(n: i32): void
+
+/* ── JSON-RPC helpers ──────────────────────────────── */
+
+fn json_start(): void { }  // no-op for framing
+
+fn send_json(json: string): void {
+    len := nif_str_len(json)
+    nif_print_str("Content-Length: ")
+    nif_print_int(len)
+    nif_print_str("\r\n\r\n")
+    nif_print_str(json)
+}
+
+fn json_str(s: string): string { s }  // TODO: proper quoting
+
+fn json_obj(key: string, val: string): string { key }  // stub
+
+/* ── read header ───────────────────────────────────── */
+
+fn read_header(): i32 {
+    // Read Content-Length: N\r\n\r\n
+    // For now, just return dummy
+    0
+}
+
+/* ── diagnostics via niflang ───────────────────────── */
+
+fn run_compiler(path: string): string {
+    // TODO: actually exec niflang and capture errors
+    "[]"
+}
+
+fn publish_diagnostics(uri: string, diags: string): void {
+    // Build JSON-RPC notification
+    send_json("{}")
+}
+
+/* ── main loop ─────────────────────────────────────── */
+
+fn main(): i32 {
+    // Initialize response
+    send_json("{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{\"capabilities\":{}}}")
+
+    // For now, just parse + exit
+    // Full LSP would loop reading messages
+
+    0
+}

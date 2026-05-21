@@ -1,0 +1,113 @@
+// Niflang Standard Library — json.nif
+// Minimal JSON builder (no parser — LSP receives via extern)
+//
+// Usage: import std/json
+
+extern nif_str_len(s: string): i32
+extern nif_str_at(s: string, i: i32): i32
+extern nif_putchar(c: i32): void
+extern nif_print_str(s: string): void
+extern nif_print_int(n: i32): void
+extern nif_print_float(x: f64): void
+
+/* ── low-level output ─────────────────────────────── */
+
+fn json_putchar(c: i32): void { nif_putchar(c) }
+
+fn json_write_raw(s: string): void {
+    i := 0; len := nif_str_len(s)
+    while i < len { json_putchar(nif_str_at(s, i)); i = i + 1 }
+}
+
+fn json_write_str(s: string): void {
+    json_putchar(34)  // opening quote
+    i := 0; len := nif_str_len(s)
+    while i < len {
+        c := nif_str_at(s, i)
+        if c == 34 { json_write_raw("\\\"") }      // "
+        else if c == 92 { json_write_raw("\\\\") }  // backslash
+        else if c == 10 { json_write_raw("\\n") }   // newline
+        else if c == 13 { json_write_raw("\\r") }   // cr
+        else if c == 9 { json_write_raw("\\t") }    // tab
+        else { json_putchar(c) }
+        i = i + 1
+    }
+    json_putchar(34)  // closing quote
+}
+
+fn json_write_int(n: i32): void { nif_print_int(n) }
+fn json_write_float(x: f64): void { nif_print_float(x) }
+fn json_write_bool(b: i32): void { if b == 1 { json_write_raw("true") } else { json_write_raw("false") } }
+fn json_write_null(): void { json_write_raw("null") }
+
+/* ── object builder ────────────────────────────────── */
+
+fn json_obj_start(): void { json_putchar(123) }  // {
+fn json_obj_end(): void { json_putchar(125) }    // }
+fn json_arr_start(): void { json_putchar(91) }   // [
+fn json_arr_end(): void { json_putchar(93) }     // ]
+
+fn json_key(k: string): void {
+    json_write_str(k)
+    json_putchar(58)  // :
+}
+
+fn json_comma(): void { json_putchar(44) }  // ,
+
+/* ── high-level helpers ────────────────────────────── */
+
+fn json_obj_pair_str(k: string, v: string): void {
+    json_key(k); json_write_str(v)
+}
+
+fn json_obj_pair_int(k: string, v: i32): void {
+    json_key(k); json_write_int(v)
+}
+
+fn json_obj_pair_bool(k: string, v: i32): void {
+    json_key(k); json_write_bool(v)
+}
+
+/* ── RPC framing ───────────────────────────────────── */
+
+fn json_rpc_send(json: string): void {
+    len := nif_str_len(json)
+    nif_print_str("Content-Length: "); nif_print_int(len)
+    nif_print_str("\r\n\r\n")
+    nif_print_str(json)
+}
+
+/* ── JSON string scanner (for parsing incoming) ────── */
+
+fn json_find_key(json: string, key: string): string {
+    // Extremely naive: find "\"key\":" and return what follows
+    // Returns empty string if not found
+    jlen := nif_str_len(json)
+    klen := nif_str_len(key)
+    i := 0
+    
+    while i < jlen {
+        // Look for opening quote
+        if nif_str_at(json, i) == 34 {
+            i = i + 1
+            // Try match key
+            match := 1
+            k := 0
+            while k < klen {
+                if i + k >= jlen { match = 0; k = klen }
+                else if nif_str_at(json, i + k) != nif_str_at(key, k) { match = 0; k = klen }
+                else { k = k + 1 }
+            }
+            if match == 1 && nif_str_at(json, i + klen) == 34 {
+                // Found! Return the value after :
+                j := i + klen + 1
+                while j < jlen && nif_str_at(json, j) != 58 { j = j + 1 }  // skip to :
+                if j < jlen { j = j + 1 }  // skip :
+                // j now points to start of value
+                return json + j
+            }
+        }
+        i = i + 1
+    }
+    ""  // not found
+}
